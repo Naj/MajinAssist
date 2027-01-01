@@ -496,7 +496,7 @@
     regler: function (m) { if (MODES.indexOf(m) === -1) return; mode = m; try { localStorage.setItem(CLE, m); } catch (e) { /* indisponible */ } reposer(); appliquer(); if (window.renderStandbyThemes) window.renderStandbyThemes(); },
     theme: function (t) { theme = actuelle(t); appliquer(); if (window.MAJIN3D.assorti) window.MAJIN3D.assorti.maj(); },
     parle: function (v) { voix = !!v; },
-    couleurs: function () { if (moteur) moteur.eclairer(); },
+    couleurs: function () { if (moteur) moteur.eclairer(); if (window.MAJIN3D.assorti) window.MAJIN3D.assorti.teindre(); },
     etat: function () { return { mode: mode, theme: theme, panne: panne }; },
     // Prépare le fond sans attendre la fin du chargement de la page, et peint une
     // image : l'ouverture se joue ensuite sans à-coup.

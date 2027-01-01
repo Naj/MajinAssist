@@ -18,7 +18,7 @@ body:not(.apps-emu) #emuApps{display:none;}
 .emu-cats{display:flex;flex-wrap:wrap;gap:8px;padding:18px 28px 0;flex:none;}
 .emu-cats button{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 15px;border-radius:21px;border:1px solid var(--bor);background:var(--s1);color:var(--txt);font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer;flex:none;}
 .emu-cats button:hover{border-color:var(--r);}
-.emu-cats [aria-pressed=true]{background:var(--r);border-color:var(--r);color:#fff;}
+.emu-cats [aria-pressed=true]{background:var(--r);border-color:var(--r);color:var(--r-on);}
 .emu-cats i{font-size:17px;}
 
 /* Icône : un carré de la couleur de l'application */
@@ -55,7 +55,7 @@ body:not(.apps-emu) #emuApps{display:none;}
 .emu-pied kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;margin-right:8px;border:1px solid var(--bor);border-bottom-width:3px;border-radius:7px;font:800 13px var(--font);color:var(--txt);}
 .emu-pied button{margin-left:auto;min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--bor);background:none;color:var(--txt);font-size:14px;font-weight:800;cursor:pointer;}
 .emu-pied button:hover{border-color:var(--r);}
-.emu-ouvrir{min-height:58px;padding:0 40px;border:0;border-radius:29px;background:var(--r);color:#fff;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(20,16,30,.3);}
+.emu-ouvrir{min-height:58px;padding:0 40px;border:0;border-radius:29px;background:var(--r);color:var(--r-on);font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(20,16,30,.3);}
 .emu-ouvrir:hover{filter:brightness(1.1);}
 
 /* Console */
@@ -126,7 +126,7 @@ body.apps-organise .emu-retour{display:flex;flex-wrap:wrap;align-items:center;ju
 /* Choix dans les Paramètres */
 .emu-choix{display:flex;flex-wrap:wrap;gap:8px;}
 .emu-choix button{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--bor);background:none;color:var(--txt);font:700 14px var(--font);cursor:pointer;}
-.emu-choix [aria-pressed=true]{background:var(--r);border-color:var(--r);color:#fff;}
+.emu-choix [aria-pressed=true]{background:var(--r);border-color:var(--r);color:var(--r-on);}
 
 @media (max-width:760px){
   .emu-cats{flex-wrap:nowrap;overflow-x:auto;padding:14px 16px 4px;scrollbar-width:none;}

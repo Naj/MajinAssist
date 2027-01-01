@@ -395,7 +395,7 @@
   var ville = { lat: 43.6047, lon: 1.4442, code: 0, vent: 8, recu: false }, essai = null, fin = 0, change = true;
   function actif() { return M.etat().theme === 'ciel'; }
   function maj() {
-    change = true; plat();
+    change = true; plat(); if (M.assorti) M.assorti.teindre();
     var z = $('cielReglages'); if (!z) return; z.style.display = actif() ? '' : 'none'; if (!actif()) return;
     z.querySelectorAll('[data-ciel-heure]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.cielHeure === (essai && essai.heure || '')); });
     z.querySelectorAll('[data-ciel-temps]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.cielTemps === (essai && essai.temps || '')); });
@@ -418,6 +418,8 @@
       if (essai) fin = setTimeout(window.MAJINCIEL.direct, APERCU); maj();
     },
     direct: function () { window.MAJINCIEL.essayer('', ''); },
+    // Hauteur du soleil en degrés et moment du jour (x < 0 : matin), aperçu compris.
+    soleil: function () { return essai && HEURES[essai.heure] || astres(Date.now(), ville.lat, ville.lon).soleil; },
     actif: actif, maj: maj, image: image, legende: legende, astres: astres, temps: temps
   };
   if (window.majinLieu) window.MAJINCIEL.lieu.apply(null, window.majinLieu);

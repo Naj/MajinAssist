@@ -142,7 +142,7 @@ window.PALETTE = (() => {
       { n: 'Contemplation', d: "Ne garder que le fond d'écran, Échap pour revenir", i: 'eye-off', m: 'zen masquer interface', f: () => { degager(); toggleZen(); } },
       ...(relief ? RELIEFS.filter(([id]) => id !== relief).map(([id, n]) => ({ n: 'Profondeur 3D ' + n, d: 'Affichage', i: 'badge-3d', m: 'relief', f: () => MAJIN3D.regler(id) })) : []),
       ...(window.MAJIN3D?.assorti ? [
-        { n: MAJIN3D.assorti.actif() ? "Ne plus accorder l'ouverture et la veille au fond" : "Accorder l'ouverture et la veille au fond", d: 'Assorti au fond', i: 'link', m: 'assortir fond ecran', f: () => { const v = !MAJIN3D.assorti.actif(); MAJIN3D.assorti.regler(v); dire(v ? 'Ouverture et veille assorties au fond.' : 'Ouverture et veille choisies à la main de retour.'); } },
+        { n: MAJIN3D.assorti.actif() ? "Ne plus accorder MAJIN au fond" : "Accorder MAJIN au fond", d: 'Assorti au fond', i: 'link', m: 'assortir ecran ouverture veille couleurs accent', f: () => { const v = !MAJIN3D.assorti.actif(); MAJIN3D.assorti.regler(v); if (v) MAJIN3D.assorti.reglerCouleurs(true); dire(v ? 'Ouverture, veille et couleurs assorties au fond.' : 'Les choix faits à la main sont de retour.'); } },
       ] : []),
       ...(window.MAJIN3D?.ouverture ? [
         { n: "Revoir l'ouverture", d: 'Ouverture de MAJIN', i: 'player-play', m: 'intro lancement animation demarrage', x: 'ouverture', f: () => { degager(); MAJIN3D.ouverture.jouer(); } },
