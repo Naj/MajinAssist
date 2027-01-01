@@ -1,7 +1,6 @@
 /* ═══ MAJIN v60 — PAGE APPLICATIONS (voir majin-apps.js) ═══ */
 body.apps-emu #tab-apps > *:not(#emuApps){display:none!important;}
 body:not(.apps-emu) #emuApps{display:none;}
-body.apps-emu #dashEditBtn{visibility:hidden;}
 
 /* :where() laisse chaque présentation redéfinir ces valeurs. */
 :where(#emuApps){position:relative;isolation:isolate;display:flex;flex-direction:column;flex:1 0 auto;min-height:100%;overflow:hidden;color:var(--txt);font-family:var(--font);--t:clamp(104px,11vw,210px);--doux:cubic-bezier(.2,.8,.25,1);}
