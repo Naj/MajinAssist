@@ -482,6 +482,8 @@ body.dash-edit-active /* EN-TÊTE MODIFIABLE */
 
 /* ── TOGGLE VUE LISTE / GRILLE ───────────────────────────────── */
 .view-toggle{display:flex;gap:3px;background:rgba(0,0,0,.25);border-radius:8px;padding:2px;}
+/* .pan-title étire tous ses <span> : celui du sélecteur doit garder sa taille. */
+.pan-title span:has(> .view-toggle){flex:none;}
 .view-toggle-btn{
   width:26px;height:24px;border:none;border-radius:6px;cursor:pointer;
   background:transparent;color:var(--mut);font-size:13px;
@@ -964,6 +966,8 @@ body.is-electron .electron-close-btn{display:flex;}
 /* ═══ Icônes d'applications ═══ */
 .app-ico{ border-radius:6px; transition:transform .22s cubic-bezier(.2,.8,.3,1); }
 .app-ico-wrap{ border-radius:6px; overflow:hidden; }
+/* En liste, l'icône s'aligne sur le texte : sa marge basse ne sert qu'en grille. */
+.app-row > .app-ico,.app-row > .app-ico-wrap{margin:0!important;flex:none;}
 .app-mono{
   display:flex; align-items:center; justify-content:center;
   font-weight:800; color:#fff; line-height:1;
@@ -1500,6 +1504,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 @media (prefers-reduced-motion:reduce){body.relief .dash-widget{transition:none;}}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+<link rel="stylesheet" href="/apps/majin-apps.css"/>
 </head>
 <body>
 
@@ -1875,6 +1880,8 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 
 <!-- ===== APPLICATIONS (fusion Personnel / Professionnel / Médias — défilement unique) ===== -->
 <div class="content" id="tab-apps" style="display:none;flex-direction:column;padding:0;">
+<div id="emuApps"></div>
+<div id="emuRangee"></div>
 <div class="content dashboard-grid" id="tab-perso" style="display:grid;">
 
   <!-- APPS PERSO -->
@@ -2321,6 +2328,10 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
       <div class="setting-lbl">Profondeur 3D :</div>
       <div class="seg3d" role="group" aria-label="Profondeur 3D"><button type="button" data-mode3d="plat">Plat</button><button type="button" data-mode3d="doux">Doux</button><button type="button" data-mode3d="immersif">Immersif</button></div>
       <span id="etat3d" style="font-size:12px;color:var(--mut);"></span>
+    </div>
+    <div class="setting-row">
+      <div class="setting-lbl">Page Applications :</div>
+      <div class="emu-choix" role="group" aria-label="Présentation de la page Applications"><button type="button" data-vue-apps="console">Console de salon</button><button type="button" data-vue-apps="roue">Roue des catégories</button><button type="button" data-vue-apps="vitrine">Vitrine 3D</button><button type="button" data-vue-apps="classique">Classique</button></div>
     </div>
     <div class="setting-row">
       <div class="setting-lbl">Vignette TAF :</div>
@@ -3350,7 +3361,7 @@ function iconeApp(app, taille, idx){
     const c = app.iconColor || '#E24B4A';
     const l = app.iconLetter || (app.name||'?').trim().charAt(0).toUpperCase();
     return `<div class="app-ico app-mono" aria-hidden="true"
-      style="${base}background:${c};--glow:${c};font-size:${Math.round(px*0.5)}px;">${l}</div>`;
+      style="${base}display:flex;background:${c};--glow:${c};font-size:${Math.round(px*0.5)}px;">${l}</div>`;
   }
 
   const m = MARQUES[cleMarque(app.name)];
@@ -3361,7 +3372,7 @@ function iconeApp(app, taille, idx){
         style="${base}--glow:${m.c};">${paths}</svg>`;
     }
     return `<div class="app-ico app-mono" aria-hidden="true"
-      style="${base}background:${m.c};--glow:${m.c};">${m.t}</div>`;
+      style="${base}display:flex;background:${m.c};--glow:${m.c};">${m.t}</div>`;
   }
 
   const dom = domaineDe(app.url);
@@ -3370,7 +3381,7 @@ function iconeApp(app, taille, idx){
 
   if(!dom){
     return `<div class="app-ico app-mono" aria-hidden="true"
-      style="${base}background:${teinte};--glow:${teinte};">${lettre}</div>`;
+      style="${base}display:flex;background:${teinte};--glow:${teinte};">${lettre}</div>`;
   }
 
   // Le monogramme est posé d'abord et l'image par-dessus : si le relais ne
@@ -7107,6 +7118,8 @@ function makeAppTile(app, editing, onClickFn, onEditFn, onDeleteFn, listKey, idx
     editHint.innerHTML = '<i class="ti ti-edit" style="font-size:9px;"></i>';
     t.appendChild(editHint);
   }
+  t.majinApp = app;
+  if(!editing && window.EMU) EMU.etoiler(t);
   return t;
 }
 
@@ -7168,6 +7181,8 @@ function makeAppRow(app, editing, onClickFn, onEditFn, onDeleteFn, listKey, idx)
       row.appendChild(del);
     }
   }
+  row.majinApp=app;
+  if(!editing&&window.EMU)EMU.etoiler(row);
   return row;
 }
 function makeAddBtn(fn){const ab=document.createElement('button');ab.className='btn-ghost';ab.style.cssText='width:100%;font-size:11px;margin-top:4px;';ab.innerHTML='<i class="ti ti-plus"></i> Ajouter';ab.onclick=fn;return ab;}
@@ -7980,7 +7995,7 @@ function swTab(el,id){
     ['tab-perso','tab-pro','tab-media'].forEach(k=>DG.applyTo(document.getElementById(k)));
     DG.refreshHandles();
   }
-  if(id==='apps'){renderMedia();renderMediaCustomPanels();}
+  if(id==='apps'){renderMedia();renderMediaCustomPanels();if(window.EMU)EMU.rendre();}
   if(id==='cfg'){renderCitySettingsList();
 renderStandbyThemes();renderSavedRssFeeds();renderLocalDesktopApps();}
 }
@@ -8182,6 +8197,7 @@ function promptLocalLauncherSetup(url){
 // ===== UTILS =====
 function openUrl(url){
   if(!url)return;
+  if(window.EMU)EMU.noter(url);   // alimente les applications récentes
 
   // ── Commande chrome.exe avec --app= ou URL simple ──────────────────────────
   // Détecte : C:\...\chrome.exe [--profile-directory="..."] [--app=URL | URL]
@@ -8262,7 +8278,7 @@ const PREF_KEYS = [
   'majin_perso','majin_perso_cats','majin_m365','majin_collab','majin_transport',
   'majin_media','majin_pro_custom','majin_media_custom',
   'majin_headers','majin_cat_labels',
-  'majin_view_modes',
+  'majin_view_modes','majin_apps_fav',
   'majin_dash_layout_home','majin_dash_layout','majin_dash_layout_pro','majin_dash_layout_media','majin_card_collapsed',
   'majin_cities','majin_weather_src','majin_weather_src_url',
   'majin_cal_ics','majin_reminders','majin_notes',
@@ -8272,7 +8288,7 @@ const PREF_KEYS = [
   'majin_tts','majin_tts_voice','majin_tts_rate','majin_tts_pitch','majin_tts_volume',
   'majin_brave_auto',
   'majin_standby_auto','majin_standby_delay','majin_standby_sound','majin_standby_theme',
-  // NE PAS exporter : majin_3d, majin_cal_vue (propres à chaque écran)
+  // NE PAS exporter : majin_3d, majin_cal_vue, majin_apps_vue, majin_apps_recents (propres à chaque écran)
   // NE PAS exporter : majin_api_key, majin_brave_key (sécurité)
   // NE PAS exporter : majin_local_launcher_configured (propre à chaque PC — l'installateur .bat
   // n'a été exécuté que sur cette machine, l'importer sur un autre PC donnerait un faux positif)
@@ -8406,6 +8422,7 @@ const SYNC = (() => {
     majin_saved_rss: () => newsRecharger(),
     majin_news_cfg:  () => newsRecharger(),
     majin_taf_theme: () => tafEnvoyerTheme(),
+    majin_apps_fav:  () => EMU.rendre(),
   };
 
   // Liste synchronisée = les préférences déjà exportables. Une seule source de
@@ -9508,6 +9525,8 @@ window.addEventListener('message', (e) => {
 </script>
 
 <script src="/3d/majin-3d.js"></script>
+<script src="/apps/logos.js"></script>
+<script src="/apps/majin-apps.js"></script>
 
 <script>
 // Enregistrement du Service Worker (installabilité PWA — pas de cache offline,
