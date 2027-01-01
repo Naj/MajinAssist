@@ -9,6 +9,8 @@
 // Le préfixe /api/majin/ les met hors de portée de ce fourre-tout.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { PROTECTION } from './_securite.js';
+
 export function relais(base) {
   return async function (context) {
     const { request, params } = context;
@@ -40,7 +42,9 @@ export function relais(base) {
       const sortie = new Headers(res.headers);
       sortie.delete('content-encoding');   // déjà décodé par le runtime
       sortie.delete('content-length');
+      sortie.delete('set-cookie');
       sortie.set('Cache-Control', 'no-store');
+      for (const [nom, valeur] of Object.entries(PROTECTION)) sortie.set(nom, valeur);
       return new Response(res.body, { status: res.status, headers: sortie });
     } catch (err) {
       return new Response(

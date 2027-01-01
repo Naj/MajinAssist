@@ -10,6 +10,8 @@
 // propre domaine qui va chercher le flux.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { PROTECTION } from './_securite.js';
+
 const TAILLE_MAX = 3 * 1024 * 1024;
 
 function erreur(message, statut) {
@@ -68,7 +70,10 @@ export async function onRequestGet(context) {
 
     return new Response(corps, {
       headers: {
-        'Content-Type': 'application/xml; charset=utf-8',
+        // Texte et non XML : le bandeau lit le corps lui-même, et un navigateur
+        // n'a aucune raison d'interpréter ce document.
+        'Content-Type': 'text/plain; charset=utf-8',
+        ...PROTECTION,
         // Cinq minutes : c'est la cadence d'actualisation du bandeau, inutile
         // de rappeler le serveur du journal à chaque ouverture d'onglet.
         'Cache-Control': 'public, max-age=300',

@@ -13,6 +13,8 @@
 // /favicon.ico historique.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { PROTECTION } from './_securite.js';
+
 const TAILLE_MAX = 512 * 1024;
 const CACHE = 'public, max-age=2592000, immutable';   // 30 jours
 
@@ -84,6 +86,7 @@ async function recuperer(url) {
     headers: {
       'Content-Type': /^image\//i.test(type) ? type : 'image/x-icon',
       'Cache-Control': CACHE,
+      ...PROTECTION,
     },
   });
 }

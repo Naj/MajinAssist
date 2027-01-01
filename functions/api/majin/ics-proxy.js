@@ -11,6 +11,8 @@
 // /api/* et intercepterait la route avant qu'elle n'arrive ici.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { PROTECTION } from './_securite.js';
+
 // Liste blanche d'hôtes. Sans elle, l'URL publique du proxy permettrait à
 // n'importe qui de faire émettre des requêtes arbitraires par votre domaine.
 const HOTES_AUTORISES = [
@@ -24,7 +26,7 @@ const HOTES_AUTORISES = [
 function texte(corps, statut = 200, type = 'text/calendar; charset=utf-8') {
   return new Response(corps, {
     status: statut,
-    headers: { 'Content-Type': type, 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': type, 'Cache-Control': 'no-store', ...PROTECTION },
   });
 }
 

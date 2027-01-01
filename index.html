@@ -1521,7 +1521,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 .standby-theme-card img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;}
 .standby-theme-card .standby-theme-label{position:relative;}
 </style>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+<link rel="stylesheet" href="/vendor/tabler/tabler-icons.min.css"/>
 <link rel="stylesheet" href="/apps/majin-apps.css"/>
 </head>
 <body>
@@ -4129,13 +4129,16 @@ function addMsgWithSources(who,txt,sources){
   if(sources&&sources.length){
     inner+=`<div class="web-badge">🔍 Recherche web</div><br>`;
   }
-  inner+=txt.replace(/\n/g,'<br>');
-  if(sources&&sources.length){
+  // Réponse et titres viennent de l'extérieur : du texte, jamais du HTML.
+  inner+=icsEscapeHtml(txt).replace(/\n/g,'<br>');
+  sources=(sources||[]).filter(s=>/^https?:\/\/[^/]/i.test(s.url||''));
+  if(sources.length){
     inner+=`<div class="web-source">📎 Sources : `;
     const shown=sources.slice(0,3);
     inner+=shown.map(s=>{
-      const domain=new URL(s.url).hostname.replace('www.','');
-      return `<a href="${s.url}" target="_blank" rel="noopener">${s.title||domain}</a>`;
+      let domain=s.url;
+      try{domain=new URL(s.url).hostname.replace('www.','');}catch{}
+      return `<a href="${icsEscapeHtml(s.url)}" target="_blank" rel="noopener">${icsEscapeHtml(s.title||domain)}</a>`;
     }).join(' · ');
     inner+=`</div>`;
   }
@@ -6325,7 +6328,7 @@ async function send(){
   }catch(e){hideTyping();addMsg('MAJIN','Erreur de connexion. Vérifiez votre clé Groq.');}
   document.getElementById('sendBtn').disabled=false;setSpeaking(false);
 }
-function addMsg(who,txt){const a=document.getElementById('chatArea');const d=document.createElement('div');d.className='msg'+(who==='Vous'?' u':'');d.innerHTML=`<div class="avt">${who==='Vous'?'V':'M'}</div><div class="bbl">${txt.replace(/\n/g,'<br>')}</div>`;a.appendChild(d);a.scrollTop=a.scrollHeight;if(who==='MAJIN')majinSpeak(txt);}
+function addMsg(who,txt){const a=document.getElementById('chatArea');const d=document.createElement('div');d.className='msg'+(who==='Vous'?' u':'');d.innerHTML=`<div class="avt">${who==='Vous'?'V':'M'}</div><div class="bbl">${icsEscapeHtml(txt).replace(/\n/g,'<br>')}</div>`;a.appendChild(d);a.scrollTop=a.scrollHeight;if(who==='MAJIN')majinSpeak(txt);}
 function showTyping(){const a=document.getElementById('chatArea');const d=document.createElement('div');d.className='msg';d.id='typi';d.innerHTML='<div class="avt">M</div><div class="bbl"><div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>';a.appendChild(d);a.scrollTop=a.scrollHeight;}
 function hideTyping(){const e=document.getElementById('typi');if(e)e.remove();}
 function useSug(el){document.getElementById('mainInput').value=el.textContent;send();}
@@ -8253,6 +8256,8 @@ function promptLocalLauncherSetup(url){
 // ===== UTILS =====
 function openUrl(url){
   if(!url)return;
+  // Une adresse proposée par l'assistant ne doit pas pouvoir exécuter de code.
+  if(/^[\s\x00-\x1f]*(javascript|data|vbscript)\s*:/i.test(url))return;
   if(window.EMU)EMU.noter(url);   // alimente les applications récentes
 
   // ── Commande chrome.exe avec --app= ou URL simple ──────────────────────────
@@ -8454,6 +8459,7 @@ const SYNC = (() => {
   const K_LABEL  = 'majin_sync_label';
   const K_REV    = 'majin_sync_rev';
   const K_ON     = 'majin_sync_enabled';
+  const K_FILE   = 'majin_sync_attente';   // modifications pas encore envoyées
 
   // Clés dont l'arrivée impose un rechargement : elles pilotent la structure
   // de la page (grilles, catégories, thème) et ne se redessinent pas à chaud.
@@ -8502,8 +8508,9 @@ const SYNC = (() => {
   let deviceId  = ls.get(K_DEVICE) || '';
   let lastRev   = parseInt(ls.get(K_REV) || '0', 10) || 0;
   let applying  = false;   // vrai pendant l'application d'un changement distant
-  let pending   = new Map();
   let pushTimer = null;
+  let envoiEnCours = false;
+  let tropLourds = [];     // réglages refusés par le serveur pour leur taille
   let pullTimer = null;
   let state     = { status: 'off', detail: 'Désactivée', at: 0 };
 
@@ -8552,18 +8559,50 @@ const SYNC = (() => {
     return data;
   }
 
+  // ── File d'attente ─────────────────────────────────────────────────────────
+  // { clé: heure de modification }, gardée dans le stockage : un envoi raté
+  // survit à un rechargement. La valeur est relue au moment de l'envoi.
+  function lireFile() {
+    try { return JSON.parse(ls.get(K_FILE) || '{}') || {}; } catch { return {}; }
+  }
+  function ecrireFile(f) {
+    if (Object.keys(f).length) ls.set(K_FILE, JSON.stringify(f)); else ls.del(K_FILE);
+  }
+  const enAttente = () => Object.keys(lireFile()).length;
+  function lot() {
+    return Object.entries(lireFile()).map(([k, t]) => {
+      const v = ls.get(k);
+      return { k, v, deleted: v === null, updated_at: t };
+    });
+  }
+  // Ne retire que ce qui est vraiment parti : une clé modifiée de nouveau
+  // pendant l'envoi porte une autre heure et reste à envoyer.
+  function retirer(envoyes) {
+    const f = lireFile();
+    envoyes.forEach((c) => { if (f[c.k] === c.updated_at) delete f[c.k]; });
+    ecrireFile(f);
+  }
+  function aJour() {
+    setState('ok', tropLourds.length
+      ? 'À jour, sauf ' + tropLourds.join(', ') + ' (trop lourd pour la synchro)'
+      : 'À jour');
+  }
+
   // ── Émission ───────────────────────────────────────────────────────────────
-  function queue(key, deleted) {
+  function queue(key) {
     if (!enabled || applying) return;
-    pending.set(key, { k: key, v: deleted ? null : ls.get(key), deleted: !!deleted, updated_at: Date.now() });
+    const f = lireFile();
+    f[key] = Date.now();
+    ecrireFile(f);
     clearTimeout(pushTimer);
     pushTimer = setTimeout(push, PUSH_DELAY);
   }
 
   async function push() {
-    if (!enabled || !pending.size) return;
-    const batch = [...pending.values()];
-    pending.clear();
+    if (!enabled || envoiEnCours) return;
+    const batch = lot();
+    if (!batch.length) return;
+    envoiEnCours = true;
     setState('busy', 'Envoi…');
     try {
       const r = await api('push', {
@@ -8572,28 +8611,37 @@ const SYNC = (() => {
       });
       // Les refus « stale » signifient qu'une autre machine était plus récente :
       // on adopte sa valeur plutôt que d'imposer la nôtre.
-      (r.rejected || []).forEach((rj) => {
-        if (rj.reason === 'stale') applyRemote([rj]);
-      });
-      lastRev = Math.max(lastRev, r.rev || 0);
-      ls.set(K_REV, String(lastRev));
-      setState('ok', 'À jour');
+      retirer(batch);
+      const refus = r.rejected || [];
+      refus.forEach((rj) => { if (rj.reason === 'stale') applyRemote([rj]); });
+      tropLourds = tropLourds.filter((k) => !batch.some((c) => c.k === k))
+        .concat(refus.filter((rj) => rj.reason === 'too_large').map((rj) => rj.k));
+      // lastRev ne bouge pas ici : la révision renvoyée peut dépasser celle
+      // d'une autre machine pas encore reçue, qui serait alors sautée.
+      aJour();
     } catch (e) {
-      batch.forEach((c) => { if (!pending.has(c.k)) pending.set(c.k, c); });
-      setState('error', e.message);
+      setState('error', e.message);   // la file est intacte, le prochain tour réessaie
+      return;
+    } finally {
+      envoiEnCours = false;
     }
+    if (enAttente()) { clearTimeout(pushTimer); pushTimer = setTimeout(push, PUSH_DELAY); }
   }
 
   // ── Réception ──────────────────────────────────────────────────────────────
-  function applyRemote(changes) {
+  function applyRemote(changes, tout) {
     let needsReload = false;
     const redraw = new Set();
+    const attente = lireFile();
 
     applying = true;
     try {
       changes.forEach((c) => {
-        if (c.device === deviceId) return;         // notre propre écho
-        if (!syncedKeys().includes(c.k)) return;   // clé hors périmètre
+        if (c.device === deviceId && !tout) return;   // notre propre écho
+        if (!syncedKeys().includes(c.k)) return;      // clé hors périmètre
+        // Modifiée ici et pas encore envoyée : la plus récente des deux gagne.
+        if (attente[c.k] >= c.updated_at) return;
+        if (attente[c.k]) retirer([{ k: c.k, updated_at: attente[c.k] }]);
         if (c.deleted) ls.del(c.k); else ls.set(c.k, c.v);
         if (STRUCTURAL.has(c.k)) needsReload = true;
         else if (RERENDER[c.k]) redraw.add(c.k);
@@ -8629,14 +8677,15 @@ const SYNC = (() => {
     document.body.appendChild(bar);
   }
 
-  async function pull() {
+  async function pull(tout) {
     if (!enabled) return;
     try {
       const r = await api('pull?ns=' + NS + '&since=' + lastRev);
-      if (r.changes && r.changes.length) applyRemote(r.changes);
+      if (r.changes && r.changes.length) applyRemote(r.changes, tout === true);
       lastRev = Math.max(lastRev, r.rev || 0);
       ls.set(K_REV, String(lastRev));
-      setState('ok', 'À jour');
+      // « À jour » seulement si rien n'attend : sinon on retente l'envoi.
+      if (enAttente()) await push(); else if (!envoiEnCours) aJour();
     } catch (e) {
       setState('error', e.message);
     }
@@ -8654,9 +8703,10 @@ const SYNC = (() => {
       method: 'POST',
       body: JSON.stringify({ ns: NS, device: deviceId, label: deviceLabel(), changes }),
     });
-    lastRev = Math.max(lastRev, r.rev || 0);
-    ls.set(K_REV, String(lastRev));
-    setState('ok', r.applied + ' réglages envoyés');
+    retirer(Object.entries(lireFile()).filter(([, t]) => t <= now).map(([k, t]) => ({ k, updated_at: t })));
+    tropLourds = (r.rejected || []).filter((rj) => rj.reason === 'too_large').map((rj) => rj.k);
+    setState('ok', r.applied + ' réglages envoyés' +
+      (tropLourds.length ? ', sauf ' + tropLourds.join(', ') + ' (trop lourd)' : ''));
     return r;
   }
 
@@ -8664,8 +8714,9 @@ const SYNC = (() => {
   async function pullAll() {
     lastRev = 0;
     ls.set(K_REV, '0');
+    ecrireFile({});          // demande explicite : la version du serveur l'emporte
     setState('busy', 'Réception complète…');
-    await pull();
+    await pull(true);
     location.reload();
   }
 
@@ -8677,11 +8728,11 @@ const SYNC = (() => {
     const rawDel = localStorage.removeItem.bind(localStorage);
     localStorage.setItem = function (k, v) {
       rawSet(k, v);
-      if (syncedKeys().includes(k)) queue(k, false);
+      if (syncedKeys().includes(k)) queue(k);
     };
     localStorage.removeItem = function (k) {
       rawDel(k);
-      if (syncedKeys().includes(k)) queue(k, true);
+      if (syncedKeys().includes(k)) queue(k);
     };
   }
 
@@ -8723,7 +8774,7 @@ const SYNC = (() => {
     ls.set(K_ON, '0');
     clearInterval(pullTimer);
     clearTimeout(pushTimer);
-    pending.clear();
+    ecrireFile({});
     setState('off', 'Désactivée');
   }
 
@@ -8733,10 +8784,11 @@ const SYNC = (() => {
       if (document.visibilityState === 'visible') pull();
     });
     window.addEventListener('focus', () => pull());
+    window.addEventListener('online', () => pull());
     // Dernière chance d'écouler la file quand l'onglet se ferme.
     window.addEventListener('pagehide', () => {
-      if (enabled && pending.size) {
-        const body = JSON.stringify({ ns: NS, device: deviceId, changes: [...pending.values()] });
+      if (enabled && enAttente()) {
+        const body = JSON.stringify({ ns: NS, device: deviceId, changes: lot() });
         try { fetch('/api/majin/sync/push', { method: 'POST', keepalive: true,
           headers: { 'X-Majin-Key': secret, 'Content-Type': 'application/json' }, body }); } catch {}
       }
