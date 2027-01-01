@@ -1,0 +1,148 @@
+/* ═══ MAJIN v60 — PAGE APPLICATIONS (voir majin-apps.js) ═══ */
+body.apps-emu #tab-apps > *:not(#emuApps){display:none!important;}
+body:not(.apps-emu) #emuApps{display:none;}
+body.apps-emu #dashEditBtn{visibility:hidden;}
+
+/* :where() laisse chaque présentation redéfinir ces valeurs. */
+:where(#emuApps){position:relative;isolation:isolate;display:flex;flex-direction:column;flex:1 0 auto;min-height:100%;overflow:hidden;color:var(--txt);font-family:var(--font);--t:clamp(104px,11vw,210px);--doux:cubic-bezier(.2,.8,.25,1);}
+#emuApps *,#emuRangee *{box-sizing:border-box;}
+#emuApps button,#emuRangee button{font-family:inherit;}
+#emuApps button:focus-visible,#emuRangee button:focus-visible,.emu-fav:focus-visible{outline:3px solid var(--txt);outline-offset:3px;}
+:where(#emuApps) :where(h2,p){margin:0;}
+#emuApps [hidden]{display:none!important;}
+.emu-fond{position:absolute;inset:0;z-index:-1;transition:background-color .4s;}
+.emu-console .emu-fond{background-color:color-mix(in srgb,color-mix(in srgb,var(--amb) 34%,var(--bg)) 90%,transparent);}
+:root.light .emu-console .emu-fond{background-color:color-mix(in srgb,color-mix(in srgb,var(--amb) 17%,var(--bg)) 88%,transparent);}
+.emu-roue .emu-fond{background-color:var(--amb);}
+
+/* Catégories */
+.emu-cats{display:flex;flex-wrap:wrap;gap:8px;padding:18px 28px 0;flex:none;}
+.emu-cats button{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 15px;border-radius:21px;border:1px solid var(--bor);background:var(--s1);color:var(--txt);font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer;flex:none;}
+.emu-cats button:hover{border-color:var(--r);}
+.emu-cats [aria-pressed=true]{background:var(--r);border-color:var(--r);color:#fff;}
+.emu-cats i{font-size:17px;}
+
+/* Icône : un carré de la couleur de l'application */
+.emu-ico{width:var(--t);height:var(--t);border-radius:24%;display:flex;align-items:center;justify-content:center;overflow:hidden;background-color:var(--c);color:#fff;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 calc(var(--t)*-.04) 0 rgba(0,0,0,.18),0 calc(var(--t)*.07) calc(var(--t)*.16) rgba(20,16,30,.3);transition:transform .24s var(--doux),box-shadow .24s;}
+.emu-ico.sombre{color:#18181b;}
+.emu-ico svg{width:56%;height:56%;display:block;}
+.emu-ico i{font-size:calc(var(--t)*.54);line-height:1;}
+.emu-ico b{font-size:calc(var(--t)*.5);font-weight:900;line-height:1;}
+.emu-ico img{width:100%;height:100%;object-fit:cover;display:block;}
+.emu-ico.marge img{width:72%;height:72%;object-fit:contain;}
+.emu-app{position:relative;width:var(--t);display:flex;flex-direction:column;align-items:center;gap:12px;}
+.emu-go{border:0;padding:0;background:none;color:inherit;cursor:pointer;border-radius:calc(var(--t)*.24);display:block;}
+.emu-nom{font-size:15px;font-weight:800;line-height:1.2;text-align:center;text-wrap:balance;overflow-wrap:anywhere;}
+.emu-go:hover .emu-ico{transform:translateY(-6px) scale(1.05);}
+.emu-go:active .emu-ico{transform:scale(.95);}
+.emu-vide{max-width:560px;font-size:17px;font-weight:700;line-height:1.5;}
+#emuApps .emu-groupe h3{margin:0 0 26px;font-size:16px;font-weight:800;}
+.emu-groupe > div{display:flex;flex-wrap:wrap;gap:inherit;}
+
+/* Étoile */
+.emu-fav{position:absolute;top:-10px;right:-10px;z-index:3;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--bor);background:var(--s1);color:var(--mut);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .18s;}
+.emu-fav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;}
+.emu-fav.on{color:#c98a00;opacity:1;}
+.emu-fav.on svg{fill:currentColor;}
+.emu-app:hover .emu-fav,.emu-app.sel .emu-fav,.emu-fav:focus-visible,.tile:hover > .emu-fav,.app-row:hover > .emu-fav{opacity:1;}
+@media (hover:none){.emu-fav{opacity:1;}}
+.tile > .emu-fav{top:2px;right:2px;width:30px;height:30px;border:0;background:none;}
+.app-row > .emu-fav{position:static;width:30px;height:30px;margin:-4px -6px -4px 0;border:0;background:none;flex:none;}
+.tile > .emu-fav svg,.app-row > .emu-fav svg{width:17px;height:17px;}
+
+/* Pied : aides clavier, et passage à l'organisation */
+.emu-pied{margin-top:auto;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;padding:12px 28px;background:var(--s1);border-top:1px solid var(--bor);font-size:13px;font-weight:700;color:var(--mut);}
+.emu-pied kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;margin-right:8px;border:1px solid var(--bor);border-bottom-width:3px;border-radius:7px;font:800 13px var(--font);color:var(--txt);}
+.emu-pied button{margin-left:auto;min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--bor);background:none;color:var(--txt);font-size:14px;font-weight:800;cursor:pointer;}
+.emu-pied button:hover{border-color:var(--r);}
+.emu-ouvrir{min-height:58px;padding:0 40px;border:0;border-radius:29px;background:var(--r);color:#fff;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(20,16,30,.3);}
+.emu-ouvrir:hover{filter:brightness(1.1);}
+
+/* Console */
+.emu-console .emu-scene{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:26px 34px;}
+.emu-console .emu-rang{display:flex;flex-wrap:wrap;gap:26px 28px;padding:16px 0 10px;}
+.emu-console .emu-groupe{gap:26px 28px;margin-right:26px;}
+.emu-console .emu-go{transition:transform .3s var(--doux),box-shadow .3s;transform:scale(.92);}
+.emu-console .emu-go:hover .emu-ico{transform:none;}
+.emu-console .sel .emu-go{transform:scale(1.05);box-shadow:0 0 0 5px var(--s1),0 0 0 9px var(--amb);}
+.emu-console .sel .emu-nom{visibility:hidden;}
+.emu-hero{display:flex;flex-wrap:wrap;align-items:center;gap:16px 36px;}
+.emu-hero > div{flex:1 1 300px;min-width:0;}
+.emu-hero h2{font-size:clamp(30px,3.6vw,54px);font-weight:900;line-height:1.08;overflow-wrap:anywhere;}
+.emu-console .emu-hero p{margin-top:6px;font-size:17px;font-weight:700;}
+
+/* Roue */
+.emu-roue{color:#fff;--t:clamp(92px,8vw,140px);--d:clamp(120px,13vw,206px);}
+.emu-bande{position:relative;flex:none;height:calc(var(--d)*1.3);margin-top:34px;background:var(--s1);box-shadow:0 14px 40px rgba(0,0,0,.28);overflow:hidden;}
+.emu-rond{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);border:0;padding:0;border-radius:50%;background:var(--c);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transform:translateX(calc(var(--d)*var(--x,0))) scale(var(--z,1));transition:transform .36s var(--doux),opacity .36s;box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -8px 0 rgba(0,0,0,.18),0 10px 24px rgba(20,16,30,.3);}
+.emu-rond i{font-size:calc(var(--d)*.52);}
+.emu-fl{position:absolute;top:50%;margin-top:-26px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--bor);background:var(--s1);color:var(--txt);font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 16px rgba(20,16,30,.2);}
+.emu-fl.g{left:20px;}.emu-fl.d{right:20px;}
+.emu-roue .emu-scene{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;padding:28px 28px 32px;}
+.emu-roue h2{font:900 clamp(24px,2.6vw,38px)/1.15 var(--fonthud);text-align:center;overflow-wrap:anywhere;}
+.emu-roue .emu-nb{margin:8px 0 26px;font-size:16px;font-weight:700;}
+.emu-roue .emu-rang{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 34px;}
+.emu-roue .emu-groupe{gap:24px 34px;text-align:center;}
+.emu-roue .emu-groupe > div{justify-content:center;}
+.emu-roue .emu-ico{border:4px solid #fff;}
+.emu-roue .sel .emu-ico{transform:scale(1.1);box-shadow:0 0 0 7px rgba(255,255,255,.45);}
+#emuApps.emu-roue .emu-scene button:focus-visible{outline-color:#fff;}
+
+/* Vitrine : le sol 3D de MAJIN s'il tourne, sinon un sol dessiné */
+.emu-vitrine{--l:clamp(170px,min(17vw,22vh),290px);--t:calc(var(--l)*.9);}
+.emu-sol{position:absolute;left:0;right:0;bottom:0;height:46%;z-index:-1;overflow:hidden;perspective:700px;pointer-events:none;-webkit-mask-image:linear-gradient(transparent,#000 50%);mask-image:linear-gradient(transparent,#000 50%);}
+.emu-sol div{position:absolute;left:-60%;right:-60%;top:0;height:900px;transform-origin:50% 0;transform:rotateX(64deg);background-image:repeating-linear-gradient(90deg,var(--bor) 0 3px,transparent 3px 90px),repeating-linear-gradient(0deg,var(--bor) 0 3px,transparent 3px 90px);}
+body.scene3d .emu-sol{display:none;}
+.emu-vitrine .emu-scene{position:relative;flex:1 0 auto;min-height:calc(var(--l)*1.36 + 96px);perspective:1300px;}
+.emu-vitrine .emu-rang{position:absolute;inset:0;transform-style:preserve-3d;}
+.emu-vitrine .emu-vide{margin:80px auto 0;padding:20px 24px;border-radius:16px;background:var(--s1);}
+.emu-vitrine .emu-app{position:absolute;left:50%;top:50%;width:var(--l);height:calc(var(--l)*1.36);margin:calc(var(--l)*-.68) 0 0 calc(var(--l)/-2);display:block;transform:translateX(calc(var(--l)*var(--x,0))) translateZ(var(--tz,0)) rotateY(var(--ry,0deg));transition:transform .42s var(--doux),opacity .42s;}
+.emu-vitrine .emu-go{width:100%;height:100%;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:0 30px 40px rgba(20,16,30,.4);}
+.emu-vitrine .emu-ico{width:100%;height:auto;flex:1;min-height:0;border-radius:0;box-shadow:inset 12px 0 0 rgba(0,0,0,.2),inset 14px 0 0 rgba(255,255,255,.3);transform:none!important;padding-left:12px;}
+.emu-vitrine .emu-ico svg{width:auto;height:58%;}
+.emu-vitrine .emu-ico.image img{width:100%;height:100%;}
+.emu-vitrine .emu-ico.marge img{width:64%;height:64%;}
+.emu-tranche{flex:none;min-height:78px;padding:10px 14px 10px 26px;display:flex;flex-direction:column;justify-content:center;gap:3px;text-align:left;background:#fff;color:#18181b;}
+.emu-tranche strong{text-wrap:balance;font-size:17px;font-weight:900;line-height:1.15;overflow-wrap:anywhere;}
+.emu-tranche small{font-size:13px;font-weight:700;color:#5a5a69;}
+.emu-vitrine .emu-fav{top:10px;right:10px;}
+.emu-vitrine .emu-app:not(.sel) .emu-fav:not(.on){display:none;}
+.emu-vitrine .emu-hero{justify-content:center;padding:0 24px 24px;position:relative;z-index:2;}
+
+/* Rangée en tête de la vue classique */
+#emuRangee{flex:none;padding:16px 18px 2px;--t:72px;--doux:cubic-bezier(.2,.8,.25,1);}
+.emu-bandeau{display:flex;flex-wrap:wrap;gap:18px 40px;padding:16px 20px;border:1px solid var(--bor);border-radius:16px;background:var(--s1);color:var(--txt);}
+#emuRangee .emu-groupe{gap:16px 20px;}
+#emuRangee .emu-groupe h3{margin:0 0 14px;font-size:14px;font-weight:800;}
+#emuRangee .emu-app{width:88px;gap:8px;}
+#emuRangee .emu-nom{font-size:13px;}
+#emuRangee .emu-fav{width:30px;height:30px;top:-8px;right:-2px;}
+#emuRangee .emu-fav svg{width:15px;height:15px;}
+#emuRangee .emu-vide{margin:0;font-size:14px;color:var(--mut);}
+.emu-retour{display:none;}
+body.apps-organise .emu-retour{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-bottom:12px;padding:10px 20px;border:1px solid var(--r);border-radius:16px;background:var(--s1);color:var(--txt);font-size:14px;font-weight:700;}
+
+/* Choix dans les Paramètres */
+.emu-choix{display:flex;flex-wrap:wrap;gap:8px;}
+.emu-choix button{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--bor);background:none;color:var(--txt);font:700 14px var(--font);cursor:pointer;}
+.emu-choix [aria-pressed=true]{background:var(--r);border-color:var(--r);color:#fff;}
+
+@media (max-width:760px){
+  .emu-cats{flex-wrap:nowrap;overflow-x:auto;padding:14px 16px 4px;scrollbar-width:none;}
+  .emu-aide{display:none;}
+  .emu-pied{padding:10px 16px;}
+  .emu-console .emu-scene{padding:20px 16px;justify-content:flex-start;}
+  .emu-console .emu-rang,.emu-console .emu-groupe{gap:24px 12px;justify-content:flex-start;}
+  .emu-console .emu-groupe{margin-right:0;}
+  /* Au doigt, toucher une icône l'ouvre : le grand titre ne sert plus. */
+  .emu-console .emu-hero{display:none;}
+  .emu-console .sel .emu-nom{visibility:visible;}
+  .emu-console .emu-go,.emu-console .sel .emu-go{transform:none;box-shadow:none;}
+  #emuApps .emu-fav{width:34px;height:34px;}
+  .emu-roue .emu-rang,.emu-roue .emu-groupe{gap:22px 16px;}
+  .emu-fl{width:44px;height:44px;margin-top:-22px;}
+  .emu-fl.g{left:8px;}.emu-fl.d{right:8px;}
+}
+@media (prefers-reduced-motion:reduce){#emuApps *,#emuRangee *{transition:none!important;}}
