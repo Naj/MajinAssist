@@ -8,7 +8,7 @@
  *    Rien n'est demandé en plus à Open-Meteo.
  *
  * window.MAJINCIEL : lieu(lat, lon), meteo(code, vent), essayer(heure, temps),
- * direct(). Un aperçu n'est jamais enregistré et s'arrête seul.
+ * direct(), legende(), image(prefixe) pour la veille en mode Plat. Un aperçu n'est jamais enregistré et s'arrête seul.
  * Mode Plat : le même ciel, en image fixe redessinée chaque minute.
  */
 (function () {
@@ -80,9 +80,11 @@
   function gris(a) { var l = a[0] * .3 + a[1] * .59 + a[2] * .11; return [l * .94, l, l * 1.08]; }
 
   // L'état complet du décor, en nombres : c'est lui qui glisse d'un ciel à l'autre.
-  function decrire(ms) {
+  // « impose » : un autre soleil et un autre temps que les vrais (l'ouverture).
+  function decrire(ms, impose) {
     var a = astres(ms, ville.lat, ville.lon), s = a.soleil, l = a.lune, ph = a.phase, t = temps(ville.code), vent = ville.vent;
-    if (essai) {
+    if (impose) { s = impose.soleil; l = { h: -20, x: 1.5 }; t = Object.assign(temps(0), impose.temps); vent = impose.vent; }
+    else if (essai) {
       if (HEURES[essai.heure]) {
         s = HEURES[essai.heure]; l = { h: essai.heure === 'nuit' ? 38 : -20, x: -.35 };
         // Une nouvelle lune ne montrerait rien : l'aperçu garde au moins un croissant.
@@ -351,6 +353,8 @@
           if (E.orage > .6 && prochain < 0) { vif = 1; U.uEX.value = (Math.random() - .5) * 1.25; U.uEG.value = Math.random() * 60; prochain = (im ? 5 : 3) + Math.random() * 6; }
           U.uEcl.value = vif * vif * E.orage; poser(v);
         },
+        // Un ciel décidé image par image. « file » : vitesse des nuages.
+        montrer: function (soleil, tps, dt, file) { t += dt; U.uN.value += dt * file; E = decrire(0, { soleil: soleil, temps: tps, vent: 6 }); poser(0); },
         // Mouvements réduits : le ciel suit l'heure et le temps, sans rien d'animé.
         fige: function () { glisser(performance.now()); U.uEcl.value = 0; poser(0); gouttes.visible = flocons.visible = false; }
       };
@@ -362,23 +366,27 @@
      ============================================================ */
   function plat() {
     var el = $('cielPlat'); if (!el || !actif() || document.body.classList.contains('scene3d')) return;
+    el.innerHTML = image('cp');
+  }
+  // « p » : début des identifiants du dessin, à garder unique dans la page.
+  function image(p) {
     var e = decrire(Date.now()), c = function (v, o) { return 'rgba(' + v.map(function (x) { return Math.round(borne(x, 0, 1) * 255); }).join(',') + ',' + (o === undefined ? 1 : o) + ')'; };
     var h = cretes(), nuit = e.jour < .3, ax = nuit ? e.lx : e.sx, ay = nuit ? e.ly : e.sy, X = 800 + ax * 17, Y = 620 - ay * 15.5;
     var bru = mele(e.hor, e.nuB, .3);
     function bande(k, ech, teinte) {
-      var p = 'M0 900'; for (var i = 0; i <= 320; i++) p += 'L' + i * 5 + ' ' + (640 - h[k][(i * 3 + k * 400) % L] * ech).toFixed(1);
-      return '<path d="' + p + 'L1600 900Z" fill="' + c(teinte) + '"/>';
+      var d = 'M0 900'; for (var i = 0; i <= 320; i++) d += 'L' + i * 5 + ' ' + (640 - h[k][(i * 3 + k * 400) % L] * ech).toFixed(1);
+      return '<path d="' + d + 'L1600 900Z" fill="' + c(teinte) + '"/>';
     }
-    var s = '<defs><linearGradient id="cpA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c(e.zen) + '"/><stop offset=".7" stop-color="' + c(e.hor) + '"/></linearGradient>'
-      + '<radialGradient id="cpB"><stop offset="0" stop-color="' + (nuit ? '#dfe6ff' : c(mele(e.sol, e.lueur, .3))) + '" stop-opacity="' + (nuit ? .3 : .75) + '"/><stop offset="1" stop-opacity="0" stop-color="' + c(e.lueur) + '"/></radialGradient>'
-      + '<linearGradient id="cpC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c(mele(e.hor, e.mont, .45)) + '"/><stop offset="1" stop-color="' + c(mele(e.zen, e.mont, .6)) + '"/></linearGradient><filter id="cpF"><feGaussianBlur stdDeviation="26"/></filter></defs>'
-      + '<rect width="1600" height="900" fill="url(#cpA)"/><circle cx="' + X + '" cy="' + Y + '" r="' + (nuit ? 220 : 420) + '" fill="url(#cpB)"/>';
+    var s = '<defs><linearGradient id="' + p + 'A" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c(e.zen) + '"/><stop offset=".7" stop-color="' + c(e.hor) + '"/></linearGradient>'
+      + '<radialGradient id="' + p + 'B"><stop offset="0" stop-color="' + (nuit ? '#dfe6ff' : c(mele(e.sol, e.lueur, .3))) + '" stop-opacity="' + (nuit ? .3 : .75) + '"/><stop offset="1" stop-opacity="0" stop-color="' + c(e.lueur) + '"/></radialGradient>'
+      + '<linearGradient id="' + p + 'C" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c(mele(e.hor, e.mont, .45)) + '"/><stop offset="1" stop-color="' + c(mele(e.zen, e.mont, .6)) + '"/></linearGradient><filter id="' + p + 'F"><feGaussianBlur stdDeviation="26"/></filter></defs>'
+      + '<rect width="1600" height="900" fill="url(#' + p + 'A)"/><circle cx="' + X + '" cy="' + Y + '" r="' + (nuit ? 220 : 420) + '" fill="url(#' + p + 'B)"/>';
     if (e.couv < .9 && (nuit ? e.ly > 6 : true)) s += '<circle cx="' + X + '" cy="' + Y + '" r="' + (nuit ? 17 : 24) + '" fill="' + (nuit ? '#f2eee2' : c(mele(e.sol, [1, 1, 1], .4))) + '" opacity="' + (1 - e.couv * .8) + '"/>';
     for (var i = 0; i < 90 * e.nuit * (1 - e.couv); i++) s += '<circle cx="' + (i * 617 % 1600) + '" cy="' + (i * 271 % 470) + '" r="' + (.7 + i % 3 * .4) + '" fill="#dfe8ff" opacity="' + (.35 + i % 5 * .12) + '"/>';
-    if (e.couv > .1) { s += '<g filter="url(#cpF)" opacity="' + Math.min(.9, e.couv) + '">'; for (i = 0; i < 6 + e.couv * 16; i++) s += '<ellipse cx="' + (i * 433 % 1700 - 50) + '" cy="' + (60 + i * 97 % 300) + '" rx="' + (150 + i % 4 * 50) + '" ry="' + (34 + i % 3 * 16) + '" fill="' + c(mele(e.nuB, e.nuH, i % 3 * .35)) + '"/>'; s += '</g>'; }
+    if (e.couv > .1) { s += '<g filter="url(#' + p + 'F)" opacity="' + Math.min(.9, e.couv) + '">'; for (i = 0; i < 6 + e.couv * 16; i++) s += '<ellipse cx="' + (i * 433 % 1700 - 50) + '" cy="' + (60 + i * 97 % 300) + '" rx="' + (150 + i % 4 * 50) + '" ry="' + (34 + i % 3 * 16) + '" fill="' + c(mele(e.nuB, e.nuH, i % 3 * .35)) + '"/>'; s += '</g>'; }
     s += bande(0, 250, mele(e.mont, bru, .55 + .35 * e.brume)) + bande(1, 130, mele(e.mont, bru, .32 + .45 * e.brume)) + bande(3, 120, mele(e.mont, bru, .05 + .4 * e.brume))
-      + '<rect y="640" width="1600" height="260" fill="url(#cpC)"/>';
-    el.innerHTML = '<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">' + s + '</svg>';
+      + '<rect y="640" width="1600" height="260" fill="url(#' + p + 'C)"/>';
+    return '<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">' + s + '</svg>';
   }
 
   /* ============================================================
@@ -394,6 +402,12 @@
     $('cielEtat').textContent = essai ? 'Aperçu en cours. Le vrai ciel revient tout seul au bout de 5 minutes.'
       : ville.recu ? 'Le fond suit l\'heure et la météo de ' + ville.nom + '.' : 'Le fond suit l\'heure. La météo n\'a pas encore répondu.';
   }
+  // Ce que montre le ciel, en clair, sous l'heure de la veille.
+  function legende() {
+    if (essai) return 'Aperçu du ciel'; if (!ville.nom) return '';
+    var c = ville.code, t = temps(c);
+    return ville.nom + (!ville.recu ? '' : ' · ' + (t.orage ? 'Orage' : t.neige ? 'Neige' : c >= 51 && c <= 57 ? 'Bruine' : c >= 80 ? 'Averses' : t.pluie ? 'Pluie' : t.brume ? 'Brouillard' : t.couv > .9 ? 'Couvert' : t.couv > .5 ? 'Nuageux' : t.couv ? 'Peu nuageux' : 'Ciel dégagé'));
+  }
   window.MAJINCIEL = {
     HEURES: HEURES, TEMPS: TEMPS,
     lieu: function (lat, lon, nom) { if (ville.nom !== nom) { ville.recu = false; ville.code = 0; } ville.lat = +lat; ville.lon = +lon; ville.nom = nom; maj(); },
@@ -404,7 +418,7 @@
       if (essai) fin = setTimeout(window.MAJINCIEL.direct, APERCU); maj();
     },
     direct: function () { window.MAJINCIEL.essayer('', ''); },
-    actif: actif, maj: maj, astres: astres, temps: temps
+    actif: actif, maj: maj, image: image, legende: legende, astres: astres, temps: temps
   };
   if (window.majinLieu) window.MAJINCIEL.lieu.apply(null, window.majinLieu);
   if (window.majinMeteo) window.MAJINCIEL.meteo.apply(null, window.majinMeteo);

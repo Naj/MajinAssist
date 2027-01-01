@@ -6,9 +6,10 @@
  * enregistrement, ni modèle extérieur.
  *
  * Réglages, propres à chaque machine (jamais synchronisés) :
- *   majin_ouverture        tour (défaut), orazhal, eveil, porte, traversee, logo, aucune
+ *   majin_ouverture        tour (défaut), orazhal, eveil, porte, traversee, lever, logo, aucune
  *   majin_ouverture_son    non pour couper les sons
  *   majin_ouverture_freq   jour pour une seule ouverture par jour
+ * majin-assorti.js peut remplacer ce choix par l'ouverture du fond d'écran.
  * Le petit script posé sous #splashScreen, dans index.html, lit les mêmes clés
  * pour ne rien afficher du tout quand aucune ouverture n'est attendue.
  *
@@ -255,6 +256,39 @@
           o.angle(vite * 38); o.cam.position.set(Math.sin(t * 31) * .05 * vite, Math.cos(t * 37) * .05 * vite, 0); o.cam.rotation.set(la ? -.06 + lever * .03 : 0, 0, vite * .5); o.lumiere(pas(0, .4, t));
         };
       }
+    },
+
+    /* La nuit pâlit sur le lac du « Ciel vivant », puis le soleil passe la crête. */
+    lever: {
+      nom: 'Le lever du jour', duree: 4.6, titre: [2.5, 3.95], entree: 'aurore',
+      sons: function (s) {
+        s.nappe(0, 4.7, [98, 146.8, 196], .1, 380); s.nappe(1.9, 3, [293.7, 370, 440], .07, 1100);
+        s.souffle(.2, 3.6, 260, 1300, .07);
+        // Quelques oiseaux, de part et d'autre du lac
+        [[.7, 2350, -.6], [.84, 2790, -.6], [1.5, 2640, .55], [1.62, 2350, .55], [1.74, 2960, .55], [2.9, 2480, -.3], [3.02, 2960, -.3]].forEach(function (c) { s.cloche(c[0], c[1], .16, .012, c[2]); });
+        [587.3, 740, 880, 1174.7, 1480].forEach(function (f, i) { s.cloche(2.45 + i * .13, f, 2.4, .035, (i - 2) * .2); });
+      },
+      construire: function (o) {
+        var T = o.T, d = new T.Group(); o.g.add(d);
+        var p = M.scenes.ciel.construire(T, o.g, d, o.a, o.im);
+        // Un vol d'oiseaux : deux ailes chacun, battues par la carte graphique.
+        var P = [], Q = [], i;
+        for (i = 0; i < 17; i++) {
+          var r = Math.ceil(i / 2), c = i % 2 ? -1 : 1, x = r * (c < 0 ? -1 : .8) + h(-.25, .25), y = -r * .32 + h(-.15, .15), z = r * .9 + h(-.3, .3), ph = Math.random();
+          [-1, 1].forEach(function (a) { [[0, .16], [0, -.2], [a, -.05]].forEach(function (v) { P.push(x, y, z); Q.push(v[0], v[1], ph); }); });
+        }
+        var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('aV', new T.Float32BufferAttribute(Q, 3));
+        var vol = o.a.shader('attribute vec3 aV;uniform float uT;void main(){vec3 p=position;float b=sin(uT*(8.+aV.z*2.)+aV.z*6.);p.x+=aV.x*.62;p.z+=aV.y;p.y+=abs(aV.x)*b*.34-b*.05;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+          'uniform vec3 uC;void main(){gl_FragColor=vec4(uC,1.);}', { uC: new T.Color(0x0c0d16) }, { side: T.DoubleSide, depthTest: false });
+        var oiseaux = o.mesh(g, vol); oiseaux.frustumCulled = false; oiseaux.renderOrder = 6;
+        return function (t, dt) {
+          var k = pas(.2, 4.4, t);
+          p.montrer({ h: -13 + k * 19, x: -.3 + k * .08 }, { couv: .42, brume: .5 * (1 - pas(.6, 3.4, t)) }, dt, .05);
+          vol.uniforms.uT.value = t; oiseaux.position.set(-17 + t * 5.6, 5.2 + t * .5, -16 - t * 1.4);
+          // Au ras de l'eau, puis la caméra s'élève avec le soleil.
+          o.cam.position.set(0, -5.2 + pas(.4, 4.8, t) * 6.4, 14 - t * 1.5); o.cam.lookAt(-2.5 * k, o.cam.position.y + 4.6, -20); o.lumiere(pas(0, .8, t));
+        };
+      }
     }
   };
   var TOUR = Object.keys(SCENES);
@@ -323,6 +357,7 @@
     souffle: function (x, y, f) { return 'translate3d(' + x * 90 * f + 'px,' + 150 * f + 'px,' + -380 * f + 'px) rotateX(' + -48 * f + 'deg) rotateZ(' + x * 5 * f + 'deg)'; },
     eclosion: function (x, y, f) { return 'translate3d(' + -x * 38 * f + 'vw,' + -y * 34 * f + 'vh,' + -500 * f + 'px) rotateZ(' + -x * 14 * f + 'deg)'; },
     battants: function (x, y, f) { return 'translate3d(' + (x < 0 ? -1 : 1) * 130 * f + 'px,0,' + -120 * f + 'px) rotateY(' + (x < 0 ? 1 : -1) * 72 * f + 'deg)'; },
+    aurore: function (x, y, f) { return 'translate3d(0,' + 46 * f + 'vh,' + -260 * f + 'px) rotateX(' + 26 * f + 'deg)'; },
     lointain: function (x, y, f) { return 'translate3d(' + -x * 12 * f + 'vw,' + -y * 10 * f + 'vh,' + -1900 * f + 'px)'; },
     simple: function () { return 'translate3d(0,18px,0)'; }
   };
@@ -487,22 +522,24 @@
      ============================================================ */
   function choix() { var c = lire('majin_ouverture'); return CHOIX.some(function (x) { return x[0] === c; }) ? c : 'tour'; }
   function suivante() { var i = (parseInt(lire('majin_ouverture_tour'), 10) || 0) % TOUR.length; ecrire('majin_ouverture_tour', (i + 1) % TOUR.length); return TOUR[i]; }
-  function laquelle() { var c = choix(); return c === 'tour' ? suivante() : c; }
+  // Assortie au fond, sauf si « Aucune » est choisie : pas d'ouverture, c'est non.
+  function assortie() { var x = M.assorti && choix() !== 'aucune' ? M.assorti.ouverture() : ''; return SCENES[x] ? x : ''; }
+  function laquelle() { var c = assortie() || choix(); return c === 'tour' ? suivante() : c; }
   function regler(quoi, v) {
-    if (quoi === 'choix') ecrire('majin_ouverture', v);
+    if (quoi === 'choix') { ecrire('majin_ouverture', v); if (M.assorti) { if (v !== 'aucune') M.assorti.choisi('ouverture', v); M.assorti.maj(); } }
     if (quoi === 'son') { son = v; ecrire('majin_ouverture_son', v ? 'oui' : 'non'); }
     if (quoi === 'freq') ecrire('majin_ouverture_freq', v);
     afficher();
   }
   function afficher() {
     var z = document.getElementById('ouvertureReglages'); if (!z) return;
-    var c = choix(), jour = lire('majin_ouverture_freq') === 'jour', e = M.etat(), logo = c !== 'logo' && c !== 'aucune' && (calme.matches || e.mode === 'plat' || e.panne === 'gpu');
+    var c = assortie() || choix(), jour = lire('majin_ouverture_freq') === 'jour', e = M.etat(), logo = c !== 'logo' && c !== 'aucune' && (calme.matches || e.mode === 'plat' || e.panne === 'gpu');
     z.innerHTML = '<div class="ouverture-cartes" role="group" aria-label="Ouverture de MAJIN">' + CHOIX.map(function (x) {
       return '<button type="button" data-ouv="' + x[0] + '" aria-pressed="' + (x[0] === c) + '"' + (x[2] ? ' title="' + x[2] + '"' : '') + '>' +
         (SCENES[x[0]] ? '<img src="/3d/ouvertures/' + x[0] + '.webp" alt="" loading="lazy"/>' : '<i class="ti ti-' + { tour: 'arrows-shuffle', logo: 'circle-dot', aucune: 'ban' }[x[0]] + '" aria-hidden="true"></i>') + '<span>' + x[1] + '</span></button>';
     }).join('') + '</div><div class="ouverture-suite"><label><input type="checkbox" data-ouv-son ' + (son ? 'checked' : '') + '/> Sons</label><label><input type="checkbox" data-ouv-jour ' + (jour ? 'checked' : '') + '/> Une fois par jour seulement</label>' +
       '<button type="button" class="btn-sm" data-ouv-voir ' + (c === 'aucune' ? 'disabled' : '') + '><i class="ti ti-player-play" aria-hidden="true"></i> Voir l’ouverture</button></div>' +
-      '<div class="ouverture-note">' + (logo ? (calme.matches ? 'Votre système demande moins d’animations : le logo s’affiche à la place.' : e.mode === 'plat' ? 'En profondeur 3D « Plat », le logo s’affiche à la place.' : 'Cette machine n’a pas d’accélération graphique : le logo s’affiche à la place.') : 'Un clic ou une touche passe l’ouverture. Réglage propre à cette machine.') + '</div>';
+      '<div class="ouverture-note">' + (logo ? (calme.matches ? 'Votre système demande moins d’animations : le logo s’affiche à la place.' : e.mode === 'plat' ? 'En profondeur 3D « Plat », le logo s’affiche à la place.' : 'Cette machine n’a pas d’accélération graphique : le logo s’affiche à la place.') : (assortie() ? 'Assortie au fond d’écran. En choisir une autre arrête l’accord. ' : '') + 'Un clic ou une touche passe l’ouverture. Réglage propre à cette machine.') + '</div>';
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-ouv],[data-ouv-voir],[data-mode3d]'); if (!b) return;
@@ -518,7 +555,7 @@
   M.ouverture = {
     choix: CHOIX, masque: function () { return masque; },
     jouer: function (id) { jouer(id || (choix() === 'aucune' ? suivante() : laquelle())); },
-    regler: regler, son: function () { return son; }
+    regler: regler, afficher: afficher, choisie: choix, son: function () { return son; }
   };
   addEventListener('load', function () { setTimeout(afficher, 0); });
   // Le script posé sous l'écran a déjà décidé s'il y a une ouverture à jouer.

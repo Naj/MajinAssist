@@ -46,6 +46,40 @@
   function huit(x, cx, cy, r, c) { x.fillStyle = c; for (var k = 0; k < 2; k++) { x.save(); x.translate(cx, cy); x.rotate(k * Math.PI / 4); x.fillRect(-r * .7, -r * .7, r * 1.4, r * 1.4); x.restore(); } }
 
   var VEILLES = {
+    /* Orazhal plane dans son aura ; la caméra passe lentement d'un plan à l'autre. */
+    orazhal: function (o) {
+      var T = o.T, n = new T.Group(), d = new T.Group(); o.g.add(n, d);
+      var p = M.scenes.dragon.construire(T, n, d, o.a, o.im), tete = new T.Vector3(), de = new T.Vector3(), vers = new T.Vector3(), A = new T.Vector3(), B = new T.Vector3(), debut = null;
+      // Chaque plan pose la caméra (a) et ce qu'elle regarde (b). X suit le dragon.
+      var PLANS = [
+        function (a, b, X) { a.set(X, 1.2, 17.5); b.set(X, -2, 0); },
+        function (a, b, X) { a.set(tete.x + 3.6, tete.y + .9, tete.z + 7); b.set(tete.x - .2, tete.y - 1.3, tete.z); },
+        function (a, b, X) { a.set(X - 11, -1.8, 12.5); b.set(X, -1.2, -1); },
+        function (a, b, X) { a.set(X + 9.5, 6, 13.5); b.set(X, -2, -1); }
+      ], TENUE = 20, PASSE = 7;
+      return function (t, dt) {
+        if (debut === null) debut = t;
+        // Il souffle plus fort de temps en temps, sans qu'on l'appelle.
+        p.anime(dt / .032 * .75, t * 1000, .3 * Math.pow(.5 + .5 * Math.sin(t * .23), 6));
+        p.dragon.updateWorldMatrix(true, false); tete.copy(p.echine[1]); p.dragon.localToWorld(tete);
+        var u = (t - debut) / TENUE, i = Math.floor(u) % 4, k = Math.max(0, (u % 1) * TENUE - TENUE + PASSE) / PASSE, X = p.dragon.position.x * .8; k = k * k * k * (k * (k * 6 - 15) + 10);
+        PLANS[i](de, vers, X); PLANS[(i + 1) % 4](A, B, X);
+        o.cam.position.copy(de.lerp(A, k)); o.cam.position.x += Math.sin(t * .11) * .7; o.cam.position.y += Math.sin(t * .17) * .4; o.cam.lookAt(vers.lerp(B, k));
+        // L'aura reste derrière lui, vue d'où que l'on soit.
+        var D = p.dragon.position; A.set(D.x, D.y + 1, D.z); B.copy(A).sub(o.cam.position).normalize(); p.coeur.position.copy(A).addScaledVector(B, 8); p.coeur.lookAt(o.cam.position);
+      };
+    },
+
+    /* Le lac du fond « Ciel vivant », à l'heure et au temps qu'il fait dans la ville. */
+    ciel: function (o) {
+      var d = new o.T.Group(); o.g.add(d);
+      var p = M.scenes.ciel.construire(o.T, o.g, d, o.a, o.im);
+      return function (t, dt) {
+        if (dt) p.anime(dt / .032, t * 1000, 0); else p.fige();
+        o.cam.position.set(Math.sin(t * .05) * 4, .6 + Math.sin(t * .07) * .9, 15); o.cam.lookAt(Math.sin(t * .031) * 3.5, 3.4, 0);
+      };
+    },
+
     /* MAJIN : un cœur de plasma au centre d'un réseau de neurones. */
     majin: function (o) {
       var T = o.T, a = o.a, t0 = [], i;
@@ -433,7 +467,7 @@
       // Machine trop juste : d'abord moins de finesse, puis plus de lumière qui bave.
       if (!calme.matches && ++vus > 20) { lents += pas > 55 ? 1 : lents > 0 ? -1 : 0; if (lents > 24) { lents = vus = 0; if (dens > .6) dens = dens > 1 ? 1 : .6; else if (bave) { bave.vider(); bave = null; } taille(); } }
       var dt = calme.matches ? 0 : Math.min(.08, pas / 1000) * (im ? 1 : .6); t += dt; anime(t, dt);
-      o.cl.boite.position.copy(cam.position); if (o.sujet) o.cl.uniforms.uF.value.copy(o.sujet).sub(cam.position).normalize();
+      if (o.cl) o.cl.boite.position.copy(cam.position); if (o.sujet) o.cl.uniforms.uF.value.copy(o.sujet).sub(cam.position).normalize();
       R.render(sc, cam); if (bave) bave.rendre(sc, cam);
     }
     function perdue(e) { e.preventDefault(); arreter(); }

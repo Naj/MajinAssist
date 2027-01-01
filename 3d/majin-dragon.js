@@ -320,7 +320,7 @@
       }
       avancer(0, 0);
       return {
-        coeur: feu, eclat: .75,
+        coeur: feu, eclat: .75, dragon: dragon, echine: E,
         anime: function (s, ts, v) { avancer(s, v); },
         clair: function (oui) {
           poser('uClair', oui ? 1 : 0);
