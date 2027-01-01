@@ -136,6 +136,11 @@ window.PALETTE = (() => {
       { n: isCompact ? 'Quitter le mode compact' : 'Passer en mode compact', d: 'Affichage', i: 'layout-navbar', m: 'etendu', f: toggleCompact },
       { n: 'Contemplation', d: "Ne garder que le fond d'écran, Échap pour revenir", i: 'eye-off', m: 'zen masquer interface', f: () => { degager(); toggleZen(); } },
       ...(relief ? RELIEFS.filter(([id]) => id !== relief).map(([id, n]) => ({ n: 'Profondeur 3D ' + n, d: 'Affichage', i: 'badge-3d', m: 'relief', f: () => MAJIN3D.regler(id) })) : []),
+      ...(window.MAJIN3D?.ouverture ? [
+        { n: "Revoir l'ouverture", d: 'Ouverture de MAJIN', i: 'player-play', m: 'intro lancement animation demarrage', x: 'ouverture', f: () => { degager(); MAJIN3D.ouverture.jouer(); } },
+        ...MAJIN3D.ouverture.choix.map(([id, n]) => ({ n: 'Ouverture ' + n, d: 'La choisir pour le lancement', i: 'movie', m: 'intro animation demarrage', f: () => { MAJIN3D.ouverture.regler('choix', id); if (id !== 'aucune') { degager(); MAJIN3D.ouverture.jouer(); } else dire('MAJIN s\'ouvrira sans animation.'); } })),
+        { n: MAJIN3D.ouverture.son() ? "Couper les sons de l'ouverture" : "Activer les sons de l'ouverture", d: 'Ouverture de MAJIN', i: 'volume', m: 'intro muet', f: () => MAJIN3D.ouverture.regler('son', !MAJIN3D.ouverture.son()) },
+      ] : []),
       { n: ttsEnabled ? 'Couper la voix de MAJIN' : 'Activer la voix de MAJIN', d: 'Assistant', i: 'volume', m: 'son muet parler', f: toggleTTS },
       { n: 'Synchroniser maintenant', d: 'Synchronisation', i: 'refresh', m: 'synchro machines', f: () => { if (!SYNC.enabled) degager(); syncLampClick(); } },
     ];
