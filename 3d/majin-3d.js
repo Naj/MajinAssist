@@ -401,7 +401,8 @@
       if (bave && !nette) bave.rendre(sc, cam);
     }
     function utile() {
-      return !document.hidden && !(typeof standbyActive !== 'undefined' && standbyActive) &&
+      // Inutile de peindre sous une ouverture (majin-ouverture.js) ou une veille.
+      return !document.hidden && !(window.MAJIN3D.ouverture && window.MAJIN3D.ouverture.masque()) && !(typeof standbyActive !== 'undefined' && standbyActive) &&
         document.getElementById('tafOverlay').style.display !== 'flex';
     }
     function tour(ts) {
@@ -419,7 +420,7 @@
     function arreter() { cancelAnimationFrame(raf); raf = 0; }
     return {
       lancer: function () { if (actuel !== theme + mode) monter(); taille(); eclairer(); if (!raf) { vus = 0; raf = requestAnimationFrame(tour); } },
-      arreter: arreter, eclairer: eclairer
+      arreter: arreter, eclairer: eclairer, peindre: function () { peindre(performance.now(), true); }
     };
   }
 
@@ -495,11 +496,16 @@
     parle: function (v) { voix = !!v; },
     couleurs: function () { if (moteur) moteur.eclairer(); },
     etat: function () { return { mode: mode, theme: theme, panne: panne }; },
-    // Pour majin-dragon.js et majin-veilles.js.
+    // Prépare le fond sans attendre la fin du chargement de la page, et peint une
+    // image : l'ouverture se joue ensuite sans à-coup.
+    amorcer: function () { demarrer(); return chargement ? chargement.then(function () { if (moteur && document.body.classList.contains('scene3d')) moteur.peindre(); }) : Promise.resolve(); },
+    // Pour majin-dragon.js, majin-veilles.js et majin-ouverture.js.
     scenes: SCENES, three: three, atelier: atelier
   };
 
-  addEventListener('load', function () {
+  var demarre = false;
+  function demarrer() {
+    if (demarre) return; demarre = true;
     // Rien de choisi : le dragon. Une image personnelle ou « aucun fond » est respectée.
     theme = lire('majin_wallpaper') ? '' : actuelle(lire('majin_wallpaper_fx') || 'dragon');
     addEventListener('pointermove', pencher, { passive: true });
@@ -507,5 +513,6 @@
     document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mode3d]'); if (b) window.MAJIN3D.regler(b.dataset.mode3d); });
     appliquer();
     if (window.renderStandbyThemes) window.renderStandbyThemes(); // aperçus des veilles en 3D
-  });
+  }
+  addEventListener('load', demarrer);
 })();
