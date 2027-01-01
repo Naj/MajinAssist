@@ -179,14 +179,17 @@ body>*{position:relative;z-index:1;}
 .hdr-date-wide .hdr-date-dow{font-size:10px;letter-spacing:4px;}
 .hdr-date-wide .hdr-date-num{font-size:16px;letter-spacing:2px;}
 
-/* WAVE — plus grand + choix d'effets */
-.wave{height:80px;background:rgba(26,26,32,0.92);border-bottom:1px solid var(--bor);position:relative;flex-shrink:0;overflow:hidden;contain:strict;}
-.wave canvas{display:block;width:100%;height:100%;}
+/* WAVE — bandeau fin + choix d'effets */
+.wave{height:40px;background:rgba(26,26,32,0.92);border-bottom:1px solid var(--bor);position:relative;flex-shrink:0;overflow:hidden;contain:strict;}
+.wave canvas{display:block;width:100%;height:100%;-webkit-mask-image:linear-gradient(90deg,transparent 130px,#000 210px,#000 calc(100% - 210px),transparent calc(100% - 130px));mask-image:linear-gradient(90deg,transparent 130px,#000 210px,#000 calc(100% - 210px),transparent calc(100% - 130px));} /* laisse les libellés lisibles */
 .wlbl{position:absolute;left:18px;top:50%;transform:translateY(-50%);font-size:10px;letter-spacing:3px;color:var(--mut);text-transform:uppercase;font-weight:700;pointer-events:none;}
 .wstat{position:absolute;right:18px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;}
 .wdot{width:8px;height:8px;border-radius:50%;background:var(--r);}
 @keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
-.wfx-btns{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:flex;gap:4px;}
+.wfx-btns{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;gap:4px;transition:opacity .2s;}
+/* Au repos le bandeau reste nu : les effets n'apparaissent qu'au survol ou au
+   clavier. Sans souris (tactile), ils restent affichés. */
+@media (hover:hover){.wave:not(:hover):not(:focus-within) .wfx-btns{opacity:0;}}
 .wfx-btn{font-size:9px;padding:2px 7px;background:rgba(0,0,0,.4);border:1px solid rgba(226,74,74,0.25);color:var(--mut);border-radius:10px;cursor:pointer;letter-spacing:1px;font-family:var(--fonthud);transition:all .15s;}
 .wfx-btn:hover,.wfx-btn.on{border-color:var(--r);color:var(--r);background:rgba(226,74,74,0.1);}
 
@@ -740,7 +743,7 @@ body.dash-edit-active /* EN-TÊTE MODIFIABLE */
 /* ═══════════════════════════════════════════════════════
    MODE COMPACT
 ═══════════════════════════════════════════════════════ */
-.wave{transition:height .35s cubic-bezier(.4,0,.2,1),opacity .3s;height:80px;}
+.wave{transition:height .35s cubic-bezier(.4,0,.2,1),opacity .3s;height:40px;}
 .inp-bar{transition:padding .3s,height .3s cubic-bezier(.4,0,.2,1);}
 body.compact .wave{height:0;overflow:hidden;border-bottom:none;opacity:0;}
 body.compact .inp-bar{padding:4px 18px;}
@@ -1749,12 +1752,12 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
   </div>
 </div>
 
-<!-- WAVE BAND — plus grand + effets -->
+<!-- WAVE BAND — immobile au repos, animé quand MAJIN parle -->
 <div class="wave" id="waveBand">
   <canvas id="wc"></canvas>
   <div class="wlbl">Signal MAJIN</div>
   <div class="wstat">
-    <div class="wdot" id="wdot" style="animation:blink 2.5s infinite;"></div>
+    <div class="wdot" id="wdot"></div>
     <span id="wstxt" style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--mut);font-weight:700;">En veille</span>
   </div>
   <div class="wfx-btns">
@@ -5137,19 +5140,34 @@ document.addEventListener('visibilitychange', () => {
 // ===== WAVE — 5 effets =====
 const wcEl=document.getElementById('wc');
 const waveBand=document.getElementById('waveBand');
-function resizeCanvas(){wcEl.width=waveBand.offsetWidth;wcEl.height=waveBand.offsetHeight;}
-resizeCanvas();window.addEventListener('resize',resizeCanvas);
 const ctx=wcEl.getContext('2d');
+const WAVE_H=80;          // hauteur de dessin des effets, ramenée à celle du bandeau
+let _waveRAF=null,_waveLastT=0,_waveApercu=0;
+// Redimensionner un canvas l'efface : on redessine aussitôt.
+function resizeCanvas(){wcEl.width=waveBand.offsetWidth;wcEl.height=waveBand.offsetHeight;drawWave();}
 
 function setWaveFx(fx,btn){
   waveFx=fx;
   document.querySelectorAll('.wfx-btn').forEach(b=>b.classList.remove('on'));
   if(btn)btn.classList.add('on');
+  // Le bandeau est immobile au repos : montrer l'effet choisi un court instant.
+  _waveApercu=performance.now()+2500;
+  animerWave();
 }
 
+function waveAnimee(){return speaking||performance.now()<_waveApercu;}
+
 function drawWave(){
-  const W=wcEl.width,H=wcEl.height;
-  ctx.clearRect(0,0,W,H);
+  const W=wcEl.width,H=WAVE_H;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W,wcEl.height);
+  if(!waveAnimee()){
+    // Au repos, un simple filet : le mouvement est laissé au fond d'écran.
+    ctx.fillStyle='rgba(226,74,74,0.22)';
+    ctx.fillRect(0,Math.round(wcEl.height/2),W,1);
+    return;
+  }
+  ctx.setTransform(1,0,0,wcEl.height/H,0,0);
   const col=speaking?'167,139,250':'226,74,74';
   const t=wt;
 
@@ -5202,21 +5220,20 @@ function drawWave(){
 
   wt++;
 }
-// ── Wave : throttlé à 30 fps (économie CPU ~50%) ──────────────────────────
-let _waveRAF = null;
-let _waveLastT = 0;
+// ── Wave : 30 images/s pendant la parole, aucune boucle au repos ──────────
 function scheduleWave(ts){
-  if(document.hidden || standbyActive){ _waveRAF = requestAnimationFrame(scheduleWave); return; }
-  if(ts - _waveLastT >= 33){ // ~30 fps
-    _waveLastT = ts;
-    drawWave();
-  }
-  _waveRAF = requestAnimationFrame(scheduleWave);
+  _waveRAF=null;
+  if(ts-_waveLastT>=33){_waveLastT=ts;drawWave();}
+  if(waveAnimee())_waveRAF=requestAnimationFrame(scheduleWave);
+  else drawWave();
 }
-scheduleWave(0);
+function animerWave(){if(!_waveRAF)_waveRAF=requestAnimationFrame(scheduleWave);}
+// Suit aussi la sortie du mode compact, où le bandeau a une hauteur nulle.
+new ResizeObserver(resizeCanvas).observe(waveBand);
 function setSpeaking(v){
   speaking=v;
-  document.getElementById('wdot').style.animation=v?'blink .4s infinite':'blink 2.5s infinite';
+  animerWave();
+  document.getElementById('wdot').style.animation=v?'blink .4s infinite':'none';
   document.getElementById('wstxt').textContent=v?'En écoute':'En veille';
   setSpeakingLogoSync(v);
   window.MAJIN3D?.parle(v);
@@ -8046,6 +8063,9 @@ function toggleLayoutEdit(){
     document.querySelectorAll('#tab-home .dash-widget').forEach(w=>injectDeleteBtn(w,dashEditModeHome));
     if(btn)btn.classList.toggle('on',dashEditModeHome);
   } else if(currentTabId==='apps'){
+    // Console, Roue et Vitrine n'ont pas de panneaux à déplacer : le bouton
+    // ouvre « Organiser » en même temps, et y met fin au second clic.
+    window.EMU?.organiser(!dashEditMode);
     dashEditMode=dashEditModePro=dashEditModeMedia=!dashEditMode;
     document.body.classList.toggle('dash-editing-apps',dashEditMode);
     document.querySelectorAll('#tab-perso .dash-widget,#tab-pro .dash-widget,#tab-media .dash-widget')
