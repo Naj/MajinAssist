@@ -6,8 +6,9 @@
  * une future version de TAF se réintègre en reposant ces quelques appels.
  *
  * Messages reçus de MAJIN : majin:ping, majin:mode, majin:theme,
- *   majin:add-task, majin:add-note, majin:import-legacy
- * Messages envoyés : taf:pret, taf:stats, taf:ack
+ *   majin:add-task, majin:add-note, majin:import-legacy,
+ *   majin:finir-tache, majin:rouvrir-tache
+ * Messages envoyés : taf:pret, taf:stats, taf:jour, taf:ack
  */
 (function () {
   "use strict";
@@ -52,6 +53,18 @@
     var a = api.actives();
     var late = a.filter(function (t) { var d = api.daysUntil(t.echeance); return d !== null && d < 0; }).length;
     poster({ type: "taf:stats", count: a.length, late: late });
+    /* Pour « Ma journée » dans l'agenda de MAJIN : en retard et du jour seulement. */
+    poster({ type: "taf:jour", taches: a.map(function (t) {
+      return { id: t.id, sujet: t.sujet, jours: api.daysUntil(t.echeance), rec: !!(t.recurrence && t.recurrence.freq) };
+    }).filter(function (t) { return t.jours !== null && t.jours <= 0; })
+      .sort(function (x, y) { return x.jours - y.jours; }) });
+  }
+
+  /* Terminer ou rouvrir depuis MAJIN : mêmes gestes que dans TAF. */
+  function basculer(d, finir) {
+    var t = api.data().tasks.find(function (x) { return x.id === d.id && !x.deleted; });
+    if (t && !!t.archived !== finir) { if (finir) api.archiveTask(t.id); else api.restoreTask(t.id); }
+    poster({ type: "taf:ack", of: finir ? "finir-tache" : "rouvrir-tache", ok: !!t, id: d.id });
   }
 
   /* ---------- Créations demandées par MAJIN ---------- */
@@ -119,6 +132,8 @@
       if (ok) api.toast("Tâche ajoutée depuis MAJIN.", "ok");
     }
     else if (d.type === "majin:add-note") poster({ type: "taf:ack", of: "add-note", ok: api.addNote(d.texte), ref: d.ref });
+    else if (d.type === "majin:finir-tache") basculer(d, true);
+    else if (d.type === "majin:rouvrir-tache") basculer(d, false);
     else if (d.type === "majin:import-legacy") {
       var r = reprendre(d);
       poster(Object.assign({ type: "taf:ack", of: "import-legacy", ok: true, ref: d.ref }, r));

@@ -4210,7 +4210,7 @@ function boot() {
   wire();
   if (MAJIN) MAJIN.demarrer({
     data: () => data, filters, statuts:STATUTS, actives, filteredActives, daysUntil, todayISO, uid, esc, taskDefaults,
-    addNote, openSheet, archiveTask, toast, setVue, renderView, applyTheme,
+    addNote, openSheet, archiveTask, restoreTask, toast, setVue, renderView, applyTheme,
     enregistrer: () => { save(); queueSync(); renderAll(); },
     vueChangee: () => { majBoutonsVue(); renderView(); }
   });

@@ -1523,6 +1523,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 </style>
 <link rel="stylesheet" href="/vendor/tabler/tabler-icons.min.css"/>
 <link rel="stylesheet" href="/apps/majin-apps.css"/>
+<link rel="stylesheet" href="/apps/majin-journee.css"/>
 </head>
 <body>
 
@@ -5461,7 +5462,7 @@ function addCity(){const v=document.getElementById('newCityInp').value.trim();if
 // ===== CALENDRIER =====
 // Agenda Outlook professionnel, lu par son lien ICS publié (lecture seule).
 // Trois vues : Aujourd'hui, Semaine, Liste. Le choix reste propre à la machine.
-const CAL_VUES={jour:"Aujourd'hui",semaine:'Semaine',liste:'Liste'};
+const CAL_VUES={jour:"Aujourd'hui",journee:'Ma journée',semaine:'Semaine',liste:'Liste'};
 const CAL_JOURNEE=[9,18];        // plage où l'on signale les créneaux libres
 const CAL_LIBRE_MIN=30;          // minutes : en dessous, un trou n'est pas un créneau
 let calVue=CAL_VUES[localStorage.getItem('majin_cal_vue')]?localStorage.getItem('majin_cal_vue'):'jour';
@@ -5889,6 +5890,7 @@ function setCalVue(v){
 }
 function renderCalView(){
   const el=document.getElementById('calView');if(!el)return;
+  if(window.JOURNEE&&JOURNEE.occupee())return;   // une tâche est en train d'être glissée
   if(!calIcsUrl){
     el.innerHTML=`<div class="ag-msg"><p>Reliez votre agenda Outlook : collez son lien ICS dans les paramètres.</p><button class="btn-sm" onclick="ouvrirReglagesAgenda()">Ajouter le lien</button> <button class="btn-ghost" onclick="openCalendarCfg()">Où le trouver ?</button></div>`;
     return;
@@ -5901,7 +5903,7 @@ function renderCalView(){
   }
   const now=new Date(),liste=el.querySelector('#agendaList');
   const haut=liste&&el.dataset.vue===calVue?liste.scrollTop:0;
-  const corps=calVue==='semaine'?calVueSemaine(now):calVue==='liste'?calVueListe(now):calVueJour(now);
+  const corps=calVue==='journee'?(window.JOURNEE?JOURNEE.html():''):calVue==='semaine'?calVueSemaine(now):calVue==='liste'?calVueListe(now):calVueJour(now);
   const age=Math.round((Date.now()-calIcsCacheAt)/60000);
   const lu=age<1?"lu à l'instant":age<60?`lu il y a ${age} min`:age<2880?`lu il y a ${Math.round(age/60)} h`:`lu il y a ${Math.round(age/1440)} jours`;
   el.innerHTML=`<div class="ag-vues" role="group" aria-label="Vue de l'agenda">${Object.entries(CAL_VUES).map(([k,l])=>`<button type="button" aria-pressed="${k===calVue}" onclick="setCalVue('${k}')">${l}</button>`).join('')}</div>
@@ -8339,7 +8341,7 @@ const PREF_KEYS = [
   'majin_perso','majin_perso_cats','majin_m365','majin_collab','majin_transport',
   'majin_media','majin_pro_custom','majin_media_custom',
   'majin_headers','majin_cat_labels',
-  'majin_view_modes','majin_apps_fav',
+  'majin_view_modes','majin_apps_fav','majin_journee',
   'majin_dash_layout_home','majin_dash_layout','majin_dash_layout_pro','majin_dash_layout_media','majin_card_collapsed',
   'majin_cities','majin_weather_src','majin_weather_src_url',
   'majin_cal_ics','majin_reminders','majin_notes',
@@ -8485,6 +8487,7 @@ const SYNC = (() => {
     majin_news_cfg:  () => newsRecharger(),
     majin_taf_theme: () => tafEnvoyerTheme(),
     majin_apps_fav:  () => EMU.rendre(),
+    majin_journee:   () => JOURNEE.relire(),
   };
 
   // Liste synchronisée = les préférences déjà exportables. Une seule source de
@@ -9077,7 +9080,7 @@ function tafCollapse(){
 }
 
 function tafPost(msg){
-  if(!tafReady && /^majin:add-/.test(msg.type)){ tafAttente.push(msg); return; }
+  if(!tafReady && /^majin:(add|finir|rouvrir)-/.test(msg.type)){ tafAttente.push(msg); return; }
   try{ tafFrame?.contentWindow?.postMessage(msg, location.origin); }catch{}
 }
 
@@ -9650,6 +9653,7 @@ window.addEventListener('message', (e) => {
 <script src="/apps/logos.js"></script>
 <script src="/apps/majin-apps.js"></script>
 <script src="/apps/majin-favoris.js"></script>
+<script src="/apps/majin-journee.js"></script>
 
 <script>
 // Enregistrement du Service Worker (installabilité PWA — pas de cache offline,
