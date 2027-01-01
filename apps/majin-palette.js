@@ -14,7 +14,7 @@
 window.PALETTE = (() => {
   const esc = icsEscapeHtml;
   const $ = (id) => document.getElementById(id);
-  const FONDS = [['dragon', 'Dragon Orazhal'], ['dbz', 'Dragon Ball Z'], ['avengers', 'Avengers'], ['sda', 'Seigneur des Anneaux'], ['got', 'Game of Thrones']];
+  const FONDS = [['dragon', 'Dragon Orazhal'], ['dbz', 'Dragon Ball Z'], ['avengers', 'Avengers'], ['sda', 'Seigneur des Anneaux'], ['got', 'Game of Thrones'], ['ciel', 'Ciel vivant']];
   const RELIEFS = [['plat', 'Plat'], ['doux', 'Doux'], ['immersif', 'Immersif']];
   let lignes = [], actif = -1, retour = null;
 
@@ -121,6 +121,11 @@ window.PALETTE = (() => {
       { n: 'Lancer la veille', d: 'Écran de veille actuel', i: 'moon', m: 'pause ecran standby', x: 'veille', f: () => veille() },
       { n: 'Choisir une veille', d: 'Écran de veille', i: 'moon', m: 'changer ecran', s: 'veille ' },
       ...FONDS.map(([id, n]) => ({ n: 'Fond ' + n, d: "Fond d'écran", i: 'photo', f: () => fond(id) })),
+      ...(window.MAJINCIEL?.actif() ? [
+        { n: 'Ciel réel', d: "Arrêter l'aperçu, revenir à l'heure et à la météo", i: 'cloud', m: 'direct meteo', f: () => MAJINCIEL.direct() },
+        ...Object.entries(MAJINCIEL.HEURES).map(([id, x]) => ({ n: 'Ciel ' + x.n.toLowerCase(), d: 'Aperçu de 5 minutes', i: 'cloud', m: 'meteo', f: () => MAJINCIEL.essayer(id, '') })),
+        ...Object.entries(MAJINCIEL.TEMPS).map(([id, x]) => ({ n: 'Ciel ' + x[0].toLowerCase(), d: 'Aperçu de 5 minutes', i: 'cloud', m: 'meteo', f: () => MAJINCIEL.essayer('', id) })),
+      ] : []),
       { n: 'Fond uni, sans décor', d: "Fond d'écran", i: 'photo', m: 'aucun noir', f: () => fond('aucun') },
       ...STANDBY_THEMES.map((t) => ({ n: 'Veille ' + t.label, d: 'La choisir et la lancer', i: 'moon', f: () => veille(t.id) })),
       { n: 'Ouvrir TAF en grand', d: 'Tâches', i: 'maximize', m: 'taches plein ecran', x: 'taf', f: () => { if (zenActif) toggleZen(); tafExpand(); } },
