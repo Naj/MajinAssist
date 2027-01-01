@@ -152,6 +152,15 @@ window.EMU = (() => {
     const ico = /^[a-z0-9-]+$/.test(a.icon || '') && a.icon !== 'link' ? a.icon : '';
     return { c, cherche: true, ...(ico ? { h: `<i class="ti ti-${ico}" aria-hidden="true"></i>` } : lettre(initiale)) };
   }
+  // Une catégorie de favoris web peut compter des centaines d'adresses : on ne
+  // demande une icône au relais que lorsque sa vignette approche de l'écran.
+  const aVoir = new WeakMap();
+  const oeil = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    oeil.unobserve(e.target); aVoir.get(e.target)?.();
+  }), { rootMargin: '200px' });
+  function quandVisible(el, f) { aVoir.set(el, f); oeil.observe(el); }
+
   // Pose le visuel dans un élément `.emu-ico`, puis l'améliore si le site
   // fournit une icône assez grande.
   function poser(el, a) {
@@ -165,13 +174,13 @@ window.EMU = (() => {
       const im = el.querySelector('img');
       im.onerror = () => { el.classList.remove('image'); el.style.setProperty('--c', a.teinte); el.innerHTML = `<b aria-hidden="true">${esc(im.dataset.secours)}</b>`; };
     }
-    if (v.cherche) chargerIcone(a).then((im) => {
+    if (v.cherche) quandVisible(el, () => chargerIcone(a).then((im) => {
       if (!im || !el.isConnected) return;
       el.classList.add('image'); el.classList.toggle('marge', !im.plein);
       el.style.setProperty('--c', '#ffffff');
       el.innerHTML = `<img src="${im.src}" alt="">`;
       if (im.c) { a.teinte = im.c; if (courante() === a) ambiance(); }
-    });
+    }));
   }
 
   // ── Construction ──────────────────────────────────────────────────────────

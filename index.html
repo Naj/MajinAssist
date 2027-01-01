@@ -1199,7 +1199,8 @@ body.dash-editing-apps #tab-media .dash-widget{
 .card-collapse-btn:hover{background:rgba(255,121,0,0.14);color:#FF7900;}
 .card-collapse-btn i{font-size:14px;}
 #tab-cfg .pan.card-collapsed{margin-bottom:10px;}
-#tab-cfg .pan.card-collapsed>*:not(.pan-title){display:none;}
+/* !important : plusieurs listes portent un display:flex en ligne, qui gagnait sinon. */
+#tab-cfg .pan.card-collapsed>*:not(.pan-title){display:none!important;}
 #tab-cfg .pan.card-collapsed .pan-title{margin-bottom:0;}
 
 /* ── En-têtes de carte — colorimétrie inspirée de la charte Orange ── */
@@ -2194,6 +2195,19 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
     <div style="margin-top:8px;font-size:11px;color:var(--mut);">Chaque appli déclarée obtient son propre protocole figé (aucun paramètre transmis depuis le navigateur) — relancez l'installateur après chaque ajout/modification.</div>
   </div>
 
+  <!-- FAVORIS WEB -->
+  <div class="pan" style="margin-bottom:14px;" id="favwebPan">
+    <div class="pan-title"><i class="ti ti-bookmarks"></i> Importer mes favoris web</div>
+    <label class="fw-depot" id="favwebDepot"><i class="ti ti-file-import" aria-hidden="true"></i><span>Choisir le fichier de favoris, ou le déposer ici</span><input type="file" id="favwebFichier" accept=".html,.htm,.json,text/html,application/json"/></label>
+    <details class="fw-aide"><summary>Obtenir le fichier depuis Edge, Chrome ou Firefox</summary>
+      <p>Dans les trois navigateurs, Ctrl+Maj+O ouvre la gestion des favoris.</p>
+      <p><strong>Edge et Chrome :</strong> menu à points, puis « Exporter les favoris ».<br><strong>Firefox :</strong> « Importation et sauvegarde », puis « Exporter des marque-pages au format HTML ».</p>
+      <p>Le fichier est lu sur cette machine et n'est envoyé nulle part. Seuls les favoris que vous importez sont enregistrés dans MAJIN.</p>
+    </details>
+    <div class="fw-etat" id="favwebEtat" role="status" hidden></div>
+    <div id="favwebListe" hidden></div>
+  </div>
+
   <!-- SERPER SEARCH -->
   <div class="pan" style="margin-bottom:14px;" id="braveSearchPan">
     <div class="pan-title"><i class="ti ti-world-search" style="color:#34a853;"></i><span style="color:#34a853;">Recherche Web — Serper.dev (2 500 req/mois gratuit)</span>
@@ -2233,7 +2247,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
   </div>
 
   <!-- MÉTÉO VILLES -->
-  <div class="pan" style="margin-bottom:14px;">
+  <div class="pan" style="margin-bottom:14px;" id="cfg-pan-7">
     <div class="pan-title"><i class="ti ti-cloud"></i> Météo — Gérer les villes</div>
     <div id="cityList" style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px;"></div>
     <div style="display:flex;gap:8px;">
@@ -2275,7 +2289,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
     </div>
   </div>
   <!-- ÉCRAN DE VEILLE -->
-  <div class="pan" style="margin-bottom:14px;">
+  <div class="pan" style="margin-bottom:14px;" id="cfg-pan-9">
     <div class="pan-title"><i class="ti ti-moon" style="color:var(--r);"></i> Écran de veille automatique</div>
     <div style="margin-bottom:14px;">
       <div class="setting-lbl" style="margin-bottom:8px;">Thème de veille :</div>
@@ -2311,7 +2325,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
   </div>
 
   <!-- THÈME & FOND -->
-  <div class="pan" style="margin-bottom:14px;">
+  <div class="pan" style="margin-bottom:14px;" id="cfg-pan-10">
     <div class="pan-title"><i class="ti ti-palette"></i> Thème & Fond d'écran</div>
     <div class="setting-row">
       <div class="setting-lbl">Couleur d'accent :</div>
@@ -4196,7 +4210,10 @@ let headers=JSON.parse(localStorage.getItem('majin_headers')||'{}');
 let catLabels=JSON.parse(localStorage.getItem('majin_cat_labels')||'{}');
 let editingCatKey=null;
 const DEFAULT_CAT_LABELS={sante:'Santé',services:'Services & contrats',reseaux:'Réseaux & navigateur',ecommerce:'E-Commerce',sport:'Sport & Actualité'};
-function getCatLabel(key){return catLabels[key]||DEFAULT_CAT_LABELS[key]||key;}
+function getCatLabel(key){
+  if(catLabels[key]||DEFAULT_CAT_LABELS[key])return catLabels[key]||DEFAULT_CAT_LABELS[key];
+  try{return JSON.parse(localStorage.getItem('majin_perso_cats')||'{}')[key]||key;}catch{return key;}
+}
 
 const WMO={0:'Ciel dégagé',1:'Peu nuageux',2:'Partiellement nuageux',3:'Couvert',45:'Brouillard',61:'Pluie légère',63:'Pluie modérée',80:'Averses',95:'Orage'};
 const WICO={0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',61:'🌧️',63:'🌧️',80:'🌦️',95:'⛈️'};
@@ -4209,21 +4226,23 @@ function getAllAppsForPrompt(){
   const customCats=JSON.parse(localStorage.getItem('majin_perso_cats')||'{}');
   const allCats=[...PERSO_CATS,...Object.keys(customCats)];
   allCats.forEach(cat=>{
-    (persoApps[cat]||[]).forEach(a=>{ if(a.name&&a.url) apps.push({name:a.name,url:a.url}); });
+    (persoApps[cat]||[]).forEach(a=>{ if(a.name&&a.url&&!a.web) apps.push({name:a.name,url:a.url}); });
   });
   ['m365','collab','transport'].forEach(sect=>{
     const arr=sect==='m365'?m365Apps:sect==='collab'?collabApps:transportApps;
-    (arr||[]).forEach(a=>{ if(a.name&&a.url) apps.push({name:a.name,url:a.url}); });
+    (arr||[]).forEach(a=>{ if(a.name&&a.url&&!a.web) apps.push({name:a.name,url:a.url}); });
   });
-  Object.values(proCustomPanels||{}).forEach(p=>(p.apps||[]).forEach(a=>{ if(a.name&&a.url) apps.push({name:a.name,url:a.url}); }));
-  ['plex','spotify','ia'].forEach(sect=>(mediaApps[sect]||[]).forEach(a=>{ if(a.name&&a.url) apps.push({name:a.name,url:a.url}); }));
-  Object.values(mediaCustomPanels||{}).forEach(p=>(p.apps||[]).forEach(a=>{ if(a.name&&a.url) apps.push({name:a.name,url:a.url}); }));
+  Object.values(proCustomPanels||{}).forEach(p=>(p.apps||[]).forEach(a=>{ if(a.name&&a.url&&!a.web) apps.push({name:a.name,url:a.url}); }));
+  ['plex','spotify','ia'].forEach(sect=>(mediaApps[sect]||[]).forEach(a=>{ if(a.name&&a.url&&!a.web) apps.push({name:a.name,url:a.url}); }));
+  Object.values(mediaCustomPanels||{}).forEach(p=>(p.apps||[]).forEach(a=>{ if(a.name&&a.url&&!a.web) apps.push({name:a.name,url:a.url}); }));
   return apps;
 }
 
 function buildSystem(){
   // Liste tronquée : au-delà d'une soixantaine d'entrées, elle coûte plus de
   // jetons qu'elle ne rend de service, et fait dépasser le quota par minute.
+  // Les favoris web importés (web:1) n'y figurent pas : ils rempliraient la liste
+  // et n'ont pas à partir vers Groq. Ctrl+K les trouve.
   const toutes=getAllAppsForPrompt();
   const apps=toutes.slice(0,GROQ_MAX_APPS);
   const reste=toutes.length-apps.length;
@@ -6523,7 +6542,7 @@ function renderPersoCustomWidget(){
     const pan=document.createElement('div');pan.className='pan';pan.style.cssText='border:none;background:transparent;';
     // Titre
     const titleRow=document.createElement('div');titleRow.className='pan-title';
-    titleRow.innerHTML=`<i class="ti ti-folder" style="color:var(--r);"></i><span style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);">${label}</span>`;
+    titleRow.innerHTML=`<i class="ti ti-folder" style="color:var(--r);"></i><span style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);">${icsEscapeHtml(label)}</span>`;
     // Toggle vue
     const vtWrap=document.createElement('span');vtWrap.style.marginLeft='auto';
     vtWrap.appendChild(makeViewToggle('perso-custom-'+cat));
@@ -7057,7 +7076,7 @@ function makeAppTile(app, editing, onClickFn, onEditFn, onDeleteFn, listKey, idx
   const t = document.createElement('div');
   t.className = 'tile';
   t.style.position = 'relative';
-  t.innerHTML = `${iconeApp(app, 26, idx)}<div class="tile-name" style="font-size:12px;font-weight:700;text-align:center;line-height:1.3;">${app.name}</div>`;
+  t.innerHTML = `${iconeApp(app, 26, idx)}<div class="tile-name" style="font-size:12px;font-weight:700;text-align:center;line-height:1.3;">${icsEscapeHtml(app.name)}</div>`;
   t.onclick = onClickFn;
   if(editing){
     // Drag & drop
@@ -7125,7 +7144,7 @@ function makeAppTile(app, editing, onClickFn, onEditFn, onDeleteFn, listKey, idx
 
 function makeAppRow(app, editing, onClickFn, onEditFn, onDeleteFn, listKey, idx){
   const row=document.createElement('div');row.className='app-row';
-  row.innerHTML=`${iconeApp(app, 20, idx)}<span class="app-name">${app.name}</span>${app.sub?`<span class="app-sub">${app.sub}</span>`:''}`;
+  row.innerHTML=`${iconeApp(app, 20, idx)}<span class="app-name">${icsEscapeHtml(app.name)}</span>${app.sub?`<span class="app-sub">${icsEscapeHtml(app.sub)}</span>`:''}`;
   row.onclick=onClickFn;
   if(editing){
     row.draggable=true;
@@ -7443,9 +7462,9 @@ function buildMoveOptions(currentKey){
   PERSO_FIXED.forEach(o=>{if(o.key!==currentKey)opts.push(o);});
   // Perso custom
   const customCats=JSON.parse(localStorage.getItem('majin_perso_cats')||'{}');
-  Object.entries(customCats).forEach(([cat,label])=>{
+  Object.keys(customCats).forEach(cat=>{
     const key='perso-'+cat;
-    if(key!==currentKey)opts.push({key,label:'👤 Personnel — '+(label||cat)});
+    if(key!==currentKey)opts.push({key,label:'👤 Personnel — '+getCatLabel(cat)});
   });
   // Pro fixe
   const PRO_FIXED=[
@@ -7500,6 +7519,7 @@ function saveTile(){
     newApp.iconColor=document.getElementById('tIconColor').value;
   }
   const k=editingList;
+  if(editingIdx>=0&&getAppArray(k)?.[editingIdx]?.web)newApp.web=1;   // reste un favori web importé
   // Vérifier si un déplacement est demandé
   const moveSel=document.getElementById('tMoveTarget');
   const moveTarget=moveSel?moveSel.value:'';
@@ -9527,6 +9547,7 @@ window.addEventListener('message', (e) => {
 <script src="/3d/majin-3d.js"></script>
 <script src="/apps/logos.js"></script>
 <script src="/apps/majin-apps.js"></script>
+<script src="/apps/majin-favoris.js"></script>
 
 <script>
 // Enregistrement du Service Worker (installabilité PWA — pas de cache offline,
