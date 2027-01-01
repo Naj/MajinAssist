@@ -31,7 +31,12 @@ const COL_WIDTH = { date:7, sujet:12, collaboration:10, objectif:10,
 const DEFAULT_SETTINGS = {
   reminders:true, lead:1, sound:true, dense:false, intro:true, introSon:true,
   sortKey:"echeance", sortDir:"asc",
-  kanban:false
+  vue:"liste",           // liste | calendrier | frise
+  friseZoom:"mois",      // semaine | mois | trimestre
+  calArchives:false,     // calendrier : afficher les tâches archivées
+  friseArchives:false,   // frise : afficher les tâches archivées
+  theme:"auto",          // auto | clair | sombre
+  closedGroups:{}        // groupes de statut repliés dans la liste
 };
 
 /* Valeurs par défaut d'une tâche — utilisées à la création et à la migration */
@@ -49,92 +54,18 @@ function taskDefaults() {
 
 /* Statuts disponibles */
 const STATUTS = {
-  "en-cours":   { label:"En cours",              color:"var(--o-orange)",  railCls:"st-encours" },
-  "en-attente": { label:"En attente",             color:"var(--o-yellow-d)",railCls:"st-attente" },
-  "bloquee":    { label:"Bloquée",                color:"var(--o-purple-d)",railCls:"st-bloquee" },
-  "deleguee":   { label:"Déléguée",              color:"var(--o-blue-d)",  railCls:"st-deleguee"}
+  "en-cours":   { label:"En cours",   pluriel:"En cours",   color:"var(--o-orange)",    railCls:"st-encours" },
+  "en-attente": { label:"En attente", pluriel:"En attente", color:"var(--o-yellow)",    railCls:"st-attente" },
+  "bloquee":    { label:"Bloquée",    pluriel:"Bloquées",   color:"var(--st-bloquee)",  railCls:"st-bloquee" },
+  "deleguee":   { label:"Déléguée",   pluriel:"Déléguées",  color:"var(--st-deleguee)", railCls:"st-deleguee"}
 };
 
 const DEFAULT_SYNC = { enabled:false, space:"", lastAt:null, pushEndpoint:null };
-/* Base des fonctions Cloudflare, déclarée dans index.html par
-   <meta name="taf-api">. Permet de servir TAF en sous-dossier d'un projet
-   qui expose déjà /api — c'est le cas quand TAF est embarqué dans MAJIN. */
-let API = (function () {
-  const m = document.querySelector('meta[name="taf-api"]');
-  return String((m && m.content) || "/api").replace(/\/+$/, "");
-})();
-
-/* Emplacements possibles des fonctions Cloudflare de TAF, dans l'ordre de
-   préférence. La balise passe en tête, puis les deux conventions historiques. */
-const API_BASES = [...new Set([API, "/api", "/taf/api"])];
-const API_MEMO = "pic-api-base";
-try {
-  const memo = localStorage.getItem(API_MEMO);
-  if (memo && API_BASES.includes(memo)) API = memo;
-} catch (e) { /* stockage indisponible */ }
-
-/* Journal de la dernière tentative, affiché dans les Réglages en cas d'échec.
-   Sans lui, une base introuvable ne produit qu'un « échec » sans cause. */
-let apiDiag = "";
-
-async function apiFetch(path, options) {
-  const ordre = [API, ...API_BASES.filter(b => b !== API)];
-  const essais = [];
-  let derniere = null;
-
-  for (const base of ordre) {
-    let res;
-    try {
-      res = await fetch(base + path, options);
-    } catch (e) {
-      essais.push(base + path + " → réseau injoignable");
-      derniere = e;
-      continue;
-    }
-    /* 404 et 405 signalent une fonction absente à cet emplacement, pas une
-       erreur applicative : on tente le candidat suivant. Tout autre code est
-       une vraie réponse du backend et doit remonter telle quelle. */
-    if (res.status === 404 || res.status === 405) {
-      essais.push(base + path + " → HTTP " + res.status);
-      derniere = new Error("HTTP " + res.status);
-      continue;
-    }
-    if (base !== API) {
-      API = base;
-      try { localStorage.setItem(API_MEMO, base); } catch (e) {}
-    }
-    apiDiag = "";
-    return res;
-  }
-
-  apiDiag = "Aucune fonction trouvée. Tentatives : " + essais.join(" · ") +
-    ". Un HTTP 405 signifie qu'aucune fonction n'occupe cette route : " +
-    "Cloudflare a tenté de servir un fichier statique, qui refuse le POST.";
-  const err = new Error(
-    "Backend TAF introuvable. Le dossier functions/ de TAF est absent du dépôt. " +
-    "Restaurez functions/api/sync.js et functions/api/share/ depuis l'historique Git " +
-    "ou depuis votre projet TAF d'origine."
-  );
-  err.diag = apiDiag;
-  throw err;
-}
-
-/* ── Mode embarqué ──────────────────────────────────────────────────────────
-   TAF tourne soit en application autonome, soit dans la vignette MAJIN.
-   Le paramètre ?host=majin est explicite ; la comparaison window.self/top
-   sert de garde-fou si le paramètre saute (favori, lien partagé…). */
-const EMBED = (function () {
-  let framed = false;
-  try { framed = window.self !== window.top; } catch (e) { framed = true; }
-  return framed || new URLSearchParams(location.search).get("host") === "majin";
-})();
-const HOST_ORIGIN = location.origin;
-
-function hostPost(msg) {
-  if (!EMBED) return;
-  try { window.parent.postMessage(msg, HOST_ORIGIN); } catch (e) { /* origine refusée */ }
-}
+const API = "/api";
 const TOMBSTONE_DAYS = 120;
+/* Pont MAJIN : présent et actif seulement dans la vignette (js/taf-majin.js). */
+const MAJIN = window.TAF_MAJIN && window.TAF_MAJIN.embed ? window.TAF_MAJIN : null;
+const vueActive = () => MAJIN ? MAJIN.vue() : (data.settings.vue || "liste");
 
 /* Déclaré avant le chargement : migrateSettings() s'exécute pendant load(). */
 let migrated = false;
@@ -164,11 +95,55 @@ function esc(s) {
     ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
 const MONTHS = ["janv","févr","mars","avr","mai","juin","juil","août","sept","oct","nov","déc"];
+const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const JOURS = ["lun.","mar.","mer.","jeu.","ven.","sam.","dim."];
+
+/* ---------- Affichage : initiales, couleurs de tags, échéance relative ---------- */
+function initials(name) {
+  const w = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return "";
+  return (w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[1][0]).toUpperCase();
+}
+/* Une couleur stable par tag, tirée de la palette secondaire Orange */
+function tagCls(tag) {
+  let h = 0;
+  for (const ch of String(tag).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return "tag-chip tag-c" + (h % 6);
+}
+function relOf(iso) {
+  const d = daysUntil(iso);
+  if (d === null) return null;
+  if (d < 0)  return { k:"late",  cls:"rel rel-late",  label: (-d) + " j de retard" };
+  if (d === 0) return { k:"today", cls:"rel rel-today", label:"aujourd'hui" };
+  if (d <= 7) return { k:"soon",  cls:"rel rel-soon",  label:"dans " + d + " j" };
+  return { k:"later", cls:"rel rel-later", label:"dans " + d + " j" };
+}
+const railOf = t => "r-" + ((relOf(t.echeance) || {}).k || "none");
+const ICO = {
+  comment:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  chevron:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  x:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  moon:'<svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  sun:'<svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+};
+function svgSpan(cls, svg, label) {
+  const s = el("span", label ? { class:cls, role:"img", "aria-label":label, title:label } : { class:cls });
+  s.innerHTML = svg;
+  return s;
+}
+
+/* ---------- Pièces jointes (liens internet, captures d'écran) ----------
+   Module dans js/ : il range les images dans IndexedDB et, si la synchro
+   est active et le bucket R2 relié, les envoie sur Cloudflare R2. */
+const PJ = () => (window.TAF && window.TAF.piecesJointes) ? window.TAF : null;
+const aDesPJ = t => !!((t.liens || []).length || (t.captures || []).length);
+/* Copie des liens avec de nouveaux identifiants (duplication, récurrence) */
+const copierLiens = liens => (liens || []).map(l => ({ ...l, id: uid() }));
 
 /* ---------- État ---------- */
 let data = load();
 let view = "taches";
-let filters = { q:"", collab:"", ech:"", tag:"", statut:"", qArch:"", collabArch:"", tagArch:"" };
+let filters = { q:"", collab:"", ech:"", tag:"", statut:"", qArch:"", collabArch:"", tagArch:"", rexTodo:false };
 let editing = null;          // fonction de validation de la cellule en cours
 let lastUndo = null;         // { type, task }
 
@@ -220,7 +195,7 @@ function pruneEmptyTasks() {
   const keys = ["sujet", "collaboration", "objectif", "echeance", "action", "commentaire", "rex"];
   let n = 0;
   live().forEach(t => {
-    if (keys.every(k => !String(t[k] || "").trim())) {
+    if (keys.every(k => !String(t[k] || "").trim()) && !aDesPJ(t)) {
       t.deleted = true;
       t.deletedAt = new Date().toISOString();
       touch(t);
@@ -234,8 +209,17 @@ function pruneEmptyTasks() {
 function purgeTombstones() {
   const limit = Date.now() - TOMBSTONE_DAYS * 864e5;
   const before = data.tasks.length;
+  const purgees = data.tasks.filter(t => t.deleted && new Date(t.deletedAt || 0).getTime() <= limit);
   data.tasks = data.tasks.filter(t => !t.deleted || new Date(t.deletedAt || 0).getTime() > limit);
   if (data.tasks.length !== before) save();
+  /* Une tâche supprimée garde ses images tant que l'annulation reste possible
+     sur un autre appareil ; elles partent avec la trace de suppression. */
+  if (PJ()) purgees.forEach(t => {
+    if (!(t.captures || []).length) return;
+    PJ().capturesDb.supprimerParTache(t.id).catch(() => {});
+    const s = PJ().capturesSync;
+    if (s && s.estActif()) t.captures.forEach(c => s.supprimer(c.id).catch(() => {}));
+  });
 }
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
@@ -324,6 +308,8 @@ function sortList(list) {
 function filteredArchives() {
   let list = archived().filter(t => matches(t, filters.qArch));
   if (filters.collabArch) list = list.filter(t => (t.collaboration || "") === filters.collabArch);
+  if (filters.tagArch) list = list.filter(t => (t.tags || []).includes(filters.tagArch));
+  if (filters.rexTodo) list = list.filter(t => !(t.rex || "").trim());
   return list.sort((a, b) => String(b.archivedAt || "").localeCompare(String(a.archivedAt || "")));
 }
 
@@ -331,88 +317,120 @@ function filteredArchives() {
    RENDU — Tableau des tâches
    ============================================================ */
 function renderTable() {
+  if (vueActive() !== "liste") { renderView(); return; }
   const head = $("#head-row");
   head.innerHTML = "";
-  head.appendChild(el("th", { class:"col-status", "aria-label":"Statut" }));
-  head.appendChild(el("th", { class:"col-check", title:"Cocher pour archiver" }, "✓"));
+  head.appendChild(el("th", { class:"col-check" }, el("span", { class:"sr-only" }, "Archiver")));
+  const W = { sujet:"24%", collaboration:"170px", echeance:"130px", date:"110px", statut:"120px", score:"110px" };
   visCols().forEach(c => {
-    const arrow = data.settings.sortKey === c.key ? (data.settings.sortDir === "asc" ? "▲" : "▼") : "";
+    const on = data.settings.sortKey === c.key;
     const th = el("th", {
-      class:"sortable" + (data.settings.sortKey === c.key ? " is-sorted" : ""),
-      "data-sort":c.key, title:"Trier par " + c.label, tabindex:"0", role:"button",
-      style:"width:" + pctWidth(c.key) + "%"
+      class:"sortable" + (on ? " is-sorted" : ""), "data-sort":c.key, tabindex:"0", role:"button",
+      title:"Trier par " + c.label, "aria-sort": on ? (data.settings.sortDir === "asc" ? "ascending" : "descending") : "none"
     });
-    th.append(c.label, el("span", { class:"sort-mark" }, arrow));
+    if (W[c.key]) th.style.width = W[c.key];
+    th.append(c.label, el("span", { class:"sort-mark" }, on ? (data.settings.sortDir === "asc" ? "↑" : "↓") : ""));
     head.appendChild(th);
   });
-  head.appendChild(el("th", { class:"col-tools", "aria-label":"Détail" }));
+  head.appendChild(el("th", { class:"col-tools" }, el("span", { class:"sr-only" }, "Ouvrir la fiche")));
 
   const body = $("#body-taches");
   body.innerHTML = "";
   const list = filteredActives();
+  const ncol = String(visCols().length + 2);
+  const closed = data.settings.closedGroups || {};
+  let i = 0;
 
-  list.forEach((t, i) => {
-    const st = statusOf(t);
-    const tr = el("tr", { "data-id":t.id });
-    tr.style.animationDelay = Math.min(i * 22, 420) + "ms";
-
-    const tdS = el("td", { class:"col-status" });
-    tdS.appendChild(el("span", { class:"status-rail " + st.cls, title:st.label }));
-    tr.appendChild(tdS);
-
-    const tdC = el("td", { class:"col-check" });
-    const box = el("button", { class:"check-box", "data-act":"archive",
-      title:"Archiver la tâche", "aria-label":"Archiver " + (t.sujet || "cette tâche") });
-    tdC.appendChild(box);
-    tr.appendChild(tdC);
-
-    // Badge statut dans la colonne Sujet
-    visCols().forEach(c => {
-      const td = el("td", { class:"k-" + c.key, "data-label":c.label });
-      const shown = cellValue(t, c);
-      const cell = el("div", {
-        class:"cell" + (shown ? "" : " is-empty"),
-        "data-act":"edit", "data-key":c.key, tabindex:"0", role:"button",
-        title:c.label + " — cliquez pour modifier"
-      });
-      if (c.key === "sujet") {
-        const wrap = el("div", { class:"sujet-wrap" });
-        if (shown) wrap.appendChild(el("span", { class:"cell-text" }, shown));
-        const tags = t.tags || [];
-        if (tags.length) {
-          const trow = el("div", { class:"tag-row" });
-          tags.forEach(tg => trow.appendChild(el("span", { class:"tag-chip" }, tg)));
-          wrap.appendChild(trow);
-        }
-        cell.appendChild(wrap);
-      } else if (c.type === "statut") {
-        const st = t.statut || "en-cours";
-        cell.appendChild(el("span", { class:"statut-badge badge-" + st }, shown));
-      } else if (c.type === "score") {
-        if (t.score) {
-          const s = el("span", { class:"score-cell", title:t.score + " sur 5" });
-          s.appendChild(el("b", {}, "★".repeat(t.score)));
-          s.appendChild(el("i", {}, "★".repeat(5 - t.score)));
-          cell.appendChild(s);
-        }
-      } else {
-        if (shown) cell.appendChild(el("span", { class:"cell-text" }, shown));
-      }
-      td.appendChild(cell);
-      tr.appendChild(td);
-    });
-
-    const tdT = el("td", { class:"col-tools" });
-    tdT.appendChild(el("button", { class:"tool-open", "data-act":"open", title:"Ouvrir le détail" }, "⤢"));
-    tr.appendChild(tdT);
-
-    body.appendChild(tr);
+  /* Un groupe par statut, dans l'ordre métier ; le tri choisi s'applique dans chaque groupe. */
+  STATUT_ORDER.forEach(st => {
+    const rows = list.filter(t => (t.statut || "en-cours") === st);
+    if (!rows.length) return;
+    const isClosed = !!closed[st];
+    const grp = el("tr", { class:"grp" });
+    const td = el("td", { colspan:ncol });
+    const btn = el("button", { type:"button", class:"grp-btn", "data-grp":st, "aria-expanded": String(!isClosed) });
+    const sq = el("span", { class:"grp-sq", "aria-hidden":"true" });
+    sq.style.background = STATUTS[st].color;
+    btn.append(sq, el("span", { class:"grp-label" }, STATUTS[st].label),
+      el("span", { class:"grp-n" }, String(rows.length)),
+      el("span", { class:"grp-arrow" }, isClosed ? "Afficher" : "Réduire"));
+    td.appendChild(btn);
+    grp.appendChild(td);
+    body.appendChild(grp);
+    if (!isClosed) rows.forEach(t => body.appendChild(rowFor(t, i++)));
   });
 
   $("#empty-taches").hidden = list.length > 0;
   $(".table-scroll").hidden = list.length === 0;
   $(".hint").hidden = list.length === 0;
   refreshCounters();
+}
+
+/* Une ligne du tableau (et, sur mobile, une carte) */
+function rowFor(t, i) {
+  const tr = el("tr", { class:"row", "data-id":t.id });
+  tr.style.animationDelay = Math.min(i * 18, 360) + "ms";
+
+  const tdC = el("td", { class:"col-check " + railOf(t) });
+  tdC.appendChild(el("button", { class:"check-box", "data-act":"archive", type:"button",
+    title:"Archiver la tâche", "aria-label":"Archiver « " + (t.sujet || "cette tâche") + " »" }));
+  tr.appendChild(tdC);
+
+  visCols().forEach(c => {
+    const td = el("td", { class:"k-" + c.key });
+    const shown = cellValue(t, c);
+    const isSujet = c.key === "sujet";
+    const cell = el("div", {
+      class:"cell", "data-act": isSujet ? "sujet" : "edit", "data-key":c.key, tabindex:"0", role:"button",
+      title: isSujet ? "Ouvrir la fiche" : c.label + " — cliquez pour modifier"
+    });
+
+    if (isSujet) {
+      cell.appendChild(el("span", { class:"sujet-link" }, t.sujet || "Sans sujet"));
+      const meta = el("div", { class:"sujet-meta" });
+      (t.tags || []).forEach(tg => meta.appendChild(el("span", { class:tagCls(tg) }, tg)));
+      if (t.date && !visCols().some(x => x.key === "date")) meta.appendChild(el("span", { class:"sujet-date" }, "créée le " + frDate(t.date)));
+      if (PJ() && aDesPJ(t)) meta.appendChild(PJ().piecesJointes.indicateurs(t));
+      if (meta.childNodes.length) cell.appendChild(meta);
+    } else if (c.key === "collaboration") {
+      if (shown) {
+        const w = el("div", { class:"collab" });
+        w.append(el("span", { class:"avatar", "aria-hidden":"true" }, initials(shown)), el("span", {}, shown));
+        cell.appendChild(w);
+      } else cell.classList.add("is-empty");
+    } else if (c.key === "echeance") {
+      const r = relOf(t.echeance);
+      if (r) {
+        cell.appendChild(el("span", { class:r.cls }, r.label));
+        cell.appendChild(el("div", { class:"rel-date" }, frDate(t.echeance)));
+      } else cell.appendChild(el("span", { class:"no-date" }, "Sans date"));
+    } else if (c.type === "statut") {
+      cell.appendChild(el("span", { class:"statut-badge badge-" + (t.statut || "en-cours") }, shown));
+    } else if (c.type === "score") {
+      if (t.score) {
+        const sc = el("span", { class:"score-cell", title:t.score + " sur 5" });
+        sc.append(el("b", {}, "★".repeat(t.score)), el("i", {}, "★".repeat(5 - t.score)));
+        cell.appendChild(sc);
+      } else cell.classList.add("is-empty");
+    } else if (shown) {
+      cell.appendChild(el("span", { class:"cell-text" }, shown));
+    } else cell.classList.add("is-empty");
+
+    td.appendChild(cell);
+    tr.appendChild(td);
+  });
+
+  const tdT = el("td", { class:"col-tools" });
+  const tools = el("div", { class:"tools" });
+  if ((t.commentaire || "").trim() || (t.comments || []).some(x => !x.deleted)) {
+    tools.appendChild(svgSpan("tool-ico", ICO.comment, "A un commentaire ou un journal"));
+  }
+  const open = el("button", { class:"tool-open", "data-act":"open", type:"button", "aria-label":"Ouvrir la fiche", title:"Ouvrir la fiche" });
+  open.innerHTML = ICO.chevron;
+  tools.appendChild(open);
+  tdT.appendChild(tools);
+  tr.appendChild(tdT);
+  return tr;
 }
 
 /* Rendu texte d'une cellule, selon le type de colonne */
@@ -430,7 +448,7 @@ function pctWidth(key) {
 }
 function el(tag, attrs, text) {
   const n = document.createElement(tag);
-  if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (attrs) for (const k in attrs) if (attrs[k] != null) n.setAttribute(k, attrs[k]);
   if (text != null) n.append(text);
   return n;
 }
@@ -438,35 +456,49 @@ function el(tag, attrs, text) {
 function refreshCounters() {
   const a = actives();
   const late = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d < 0; }).length;
+  const soon = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= 0 && d <= 7; }).length;
   $("#head-count").textContent = a.length;
   $("#head-late").textContent = late;
-  $("#head-sub-word").textContent = a.length > 1 ? "tâches en cours" : "tâche en cours";
-  /* MAJIN affiche ce compteur dans l'en-tête de la vignette : il doit refléter
-     l'état réel sans que l'utilisateur ait à déplier TAF. */
-  hostPost({ type:"taf:stats", count:a.length, late });
+  $("#head-soon").textContent = soon;
+  $("#head-sub-word").textContent = a.length > 1 ? "tâches actives" : "tâche active";
   $("#badge-taches").textContent = a.length;
   $("#badge-archives").textContent = archived().length;
-  const opts = list => {
-    const set = [...new Set(list.map(t => (t.collaboration || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, "fr"));
-    return set;
-  };
-  fillSelect($("#f-collab"), opts(actives()), filters.collab, "Toutes collaborations");
-  fillSelect($("#f-collab-arch"), opts(archived()), filters.collabArch, "Toutes collaborations");
+  const opts = list => [...new Set(list.map(t => (t.collaboration || "").trim()).filter(Boolean))]
+    .sort((x, y) => x.localeCompare(y, "fr"));
+  fillSelect($("#f-collab"), opts(actives()), filters.collab, "Collaboration");
+  fillSelect($("#f-collab-arch"), opts(archived()), filters.collabArch, "Collaboration");
   refreshTagSelects();
-  refreshFilterBadge();
+  renderStatutSeg();
+  renderRexSeg();
+  $$(".fsel").forEach(sel => sel.classList.toggle("is-set", !!sel.value));
+  if (MAJIN) MAJIN.stats();
 }
 
-/* En vignette, les quatre filtres sont repliés. Sans indication, une liste
-   raccourcie par un filtre oublié passe pour une liste vide : la pastille
-   compte les filtres actifs, et le repli s'ouvre de lui-même s'il y en a. */
-function refreshFilterBadge() {
-  const badge = $("#tbfCount");
-  if (!badge) return;
-  const n = [filters.collab, filters.statut, filters.tag, filters.ech]
-    .filter(v => v !== "" && v != null).length;
-  badge.textContent = n ? String(n) : "";
-  const fold = $("#tbFilters");
-  if (fold && n && !fold.open) fold.open = true;
+/* Filtre par statut, en boutons avec leur nombre */
+function renderStatutSeg() {
+  const box = $("#seg-statut");
+  if (!box) return;
+  const a = actives();
+  box.innerHTML = "";
+  [{ k:"", label:"Toutes", n:a.length }]
+    .concat(STATUT_ORDER.map(k => ({ k, label:STATUTS[k].pluriel, n:a.filter(t => (t.statut || "en-cours") === k).length })))
+    .forEach(s => {
+      const b = el("button", { type:"button", class:"seg", "data-statut":s.k, "aria-pressed": String(filters.statut === s.k) });
+      b.append(s.label + " ", el("span", { class:"cnt" }, String(s.n)));
+      box.appendChild(b);
+    });
+}
+function renderRexSeg() {
+  const box = $("#seg-rex");
+  if (!box) return;
+  const ar = archived();
+  const todo = ar.filter(t => !(t.rex || "").trim()).length;
+  box.innerHTML = "";
+  const all = el("button", { type:"button", class:"seg", "data-todo":"0", "aria-pressed": String(!filters.rexTodo) });
+  all.append("Toutes ", el("span", { class:"cnt" }, String(ar.length)));
+  const td = el("button", { type:"button", class:"seg", "data-todo":"1", "aria-pressed": String(!!filters.rexTodo) });
+  td.append("REX à rédiger ", el("span", { class:"cnt" }, String(todo)));
+  box.append(all, td);
 }
 function fillSelect(sel, values, current, placeholder) {
   sel.innerHTML = "";
@@ -574,25 +606,30 @@ function nextCell(id, key) {
   const keys = visCols().map(c => c.key);
   const i = keys.indexOf(key);
   if (i < keys.length - 1) return { id, key:keys[i + 1] };
+  const closed = data.settings.closedGroups || {};
   const list = filteredActives();
-  const pos = list.findIndex(t => t.id === id);
-  if (pos > -1 && pos < list.length - 1) return { id:list[pos + 1].id, key:keys[0] };
+  const shown = STATUT_ORDER.filter(st => !closed[st])
+    .flatMap(st => list.filter(t => (t.statut || "en-cours") === st));
+  const pos = shown.findIndex(t => t.id === id);
+  if (pos > -1 && pos < shown.length - 1) return { id:shown[pos + 1].id, key:keys[0] };
   return null;
 }
 
 /* ============================================================
    Créer / archiver / restaurer / supprimer
    ============================================================ */
-function newTask() {
+function newTask(preset) {
+  /* Appelée aussi comme écouteur d'événement : on ignore alors l'événement reçu. */
+  const extra = (preset && typeof preset === "object" && !(preset instanceof Event)) ? preset : {};
   const t = { id:uid(), date:todayISO(), sujet:"", collaboration:"", objectif:"",
               echeance:"", action:"", commentaire:"", rex:"",
               archived:false, deleted:false,
-              ...taskDefaults(),
+              ...taskDefaults(), ...extra,
               createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
   data.tasks.unshift(t);
   save(); queueSync();
-  data.settings.sortKey = "date"; data.settings.sortDir = "desc";
-  renderTable();
+  if (vueActive() === "liste") { data.settings.sortKey = "date"; data.settings.sortDir = "desc"; }
+  renderView();
   openSheet(t.id, { isNew:true });
 }
 
@@ -614,6 +651,8 @@ function duplicateTask(id) {
     score: null,
     comments: [],
     linkedTo: [],
+    liens: copierLiens(src.liens),
+    captures: [],            // recopiées juste après, avec leurs propres identifiants
     notifiedFor: undefined,
     createdAt: now,
     updatedAt: now
@@ -623,6 +662,17 @@ function duplicateTask(id) {
   renderTable(); renderBoard();
   openSheet(copy.id);
   toast("Tâche dupliquée. Ajustez le sujet et l'échéance.", "ok");
+
+  /* Les images sont copiées sous de nouveaux identifiants : retirer une capture
+     de la copie ne doit pas l'effacer de l'original. */
+  if (PJ() && (src.captures || []).length) {
+    PJ().capturesDb.dupliquerVers(src.id, copy.id, PJ().liens.nouvelId).then(copies => {
+      copy.captures = copies.map(c => ({ id:c.id, nom:c.nom, largeur:c.largeur, hauteur:c.hauteur,
+        taille:c.taille, type:c.type, ajouteLe:c.ajouteLe }));
+      touch(copy); save(); queueSync(); renderView();
+      if (sheetId === copy.id) openSheet(copy.id);
+    }).catch(() => {});
+  }
 }
 
 function archiveTask(id, sourceEl) {
@@ -640,6 +690,7 @@ function archiveTask(id, sourceEl) {
   if (t.recurrence && t.recurrence.freq) {
     const next = { ...t, id:uid(), archived:false, archivedAt:undefined,
                    rex:"", score:null, comments:[], linkedTo:[],
+                   liens:copierLiens(t.liens), captures:[],
                    createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
     const base = t.echeance ? new Date(t.echeance + "T00:00:00") : new Date();
     const steps = { semaine:7, mois:30, trimestre:91 };
@@ -735,49 +786,66 @@ function ding() {
    Panneau détail
    ============================================================ */
 let sheetId = null, sheetIsNew = false;
+let sheetPJ = null, sheetRex = null;     // modules montés dans la fiche ouverte
+
+function demonterPJ() {
+  if (sheetPJ) { sheetPJ.detruire(); sheetPJ = null; }
+  if (sheetRex) { sheetRex.detruire(); sheetRex = null; }
+}
+
+/* Liens internet, captures d'écran et, pour une tâche archivée, le choix avant / après du REX */
+function buildSheetPJ(t, body) {
+  if (!PJ()) return;
+  body.appendChild(el("div", { class:"sheet-divider" }, "Liens et captures"));
+  const zone = el("div", { class:"form-field sheet-pj" });
+  body.appendChild(zone);
+  const zoneRex = t.archived ? el("div", { class:"form-field sheet-pj-rex" }) : null;
+  if (zoneRex) body.appendChild(zoneRex);
+
+  const monterRex = () => {
+    if (!zoneRex || !PJ().rexCaptures) return;
+    if (sheetRex) sheetRex.detruire();
+    sheetRex = PJ().rexCaptures.monter(zoneRex, { tache:t, onChange: changement });
+  };
+  function changement() {
+    touch(t); save(); queueSync();
+    monterRex();               // la liste avant / après suit les captures ajoutées ou retirées
+  }
+  sheetPJ = PJ().piecesJointes.monter(zone, { tache:t, onChange: changement });
+  monterRex();
+}
+
 function openSheet(id, opts) {
   const t = data.tasks.find(x => x.id === id);
   if (!t) return;
+  demonterPJ();
   sheetId = id;
   sheetIsNew = !!(opts && opts.isNew);
-  const st = statusOf(t);
   $("#sheet-eyebrow").textContent = sheetIsNew
     ? "Nouvelle tâche"
-    : (t.archived ? "Archivée · REX" : st.label);
+    : t.archived
+      ? "Archivée le " + frDate(String(t.archivedAt || "").slice(0, 10)) + " · REX"
+      : "Tâche · créée le " + frDate(t.date || String(t.createdAt || "").slice(0, 10));
   $("#sheet-title").textContent = t.sujet || "Nouvelle tâche";
 
   const body = $("#sheet-body");
   body.innerHTML = "";
-  cols().forEach(c => {
-    /* La difficulté est saisie plus bas avec les étoiles : pas de doublon ici. */
-    if (c.type === "score") return;
+  const col = k => cols().find(c => c.key === k);
+  const ordre = ["sujet", "statut", "collaboration", "echeance", "date", "score", "tags", "objectif", "action", "commentaire", "rex"];
+  const demi = { collaboration:1, echeance:1, date:1, score:1 };
 
-    const wrap = el("div", { class:"form-field" + (c.key === "rex" ? " is-rex" : "") });
-    wrap.appendChild(el("label", { for:"f-" + c.key }, c.label));
-    let f;
-    if (c.type === "statut") {
-      f = el("select", { id:"f-" + c.key });
-      STATUT_ORDER.forEach(k => {
-        const o = el("option", { value:k }, STATUTS[k].label);
-        if ((t.statut || "en-cours") === k) o.selected = true;
-        f.appendChild(o);
-      });
-    }
-    else if (c.type === "date") f = el("input", { type:"date", id:"f-" + c.key, value:t[c.key] || "" });
-    else if (c.type === "long") { f = el("textarea", { id:"f-" + c.key }); f.value = t[c.key] || ""; }
-    else { f = el("input", { type:"text", id:"f-" + c.key }); f.value = t[c.key] || ""; }
-    if (c.key === "rex") f.placeholder = "Ce qui a marché, ce qu'on refait, ce qu'on évite la prochaine fois.";
-    const majChamp = () => {
-      t[c.key] = f.value;
-      touch(t);
-      save(); queueSync();
-      if (c.key === "sujet") $("#sheet-title").textContent = f.value || "Nouvelle tâche";
-      if (c.type === "statut") renderView();
-    };
-    f.addEventListener(c.type === "statut" ? "change" : "input", majChamp);
-    wrap.appendChild(f);
-    body.appendChild(wrap);
+  ordre.forEach(k => {
+    if (k === "tags") { body.appendChild(sheetTags(t)); return; }
+    const c = col(k);
+    if (!c) return;
+    if (c.type === "statut") body.appendChild(sheetStatut(t, c));
+    else if (c.type === "score") body.appendChild(sheetScore(t, c, true));
+    else body.appendChild(sheetField(t, c, !!demi[k]));
   });
+  /* Colonnes éventuellement ajoutées plus tard */
+  cols().filter(c => !ordre.includes(c.key)).forEach(c => body.appendChild(sheetField(t, c, false)));
+
+  buildSheetPJ(t, body);
 
   body.appendChild(el("div", { class:"sheet-divider" }, "Compléments"));
   buildSheetExtra(t, body);
@@ -785,15 +853,132 @@ function openSheet(id, opts) {
   $("#sheet-archive").hidden = !!t.archived || sheetIsNew;
   $("#sheet-restore").hidden = !t.archived;
   $("#sheet-duplicate").hidden = sheetIsNew;
+  $("#sheet-print").hidden = sheetIsNew;
   $("#sheet-validate").textContent = sheetIsNew ? "Créer la tâche" : "Valider";
   $("#sheet-backdrop").hidden = false;
   document.body.style.overflow = "hidden";
+  body.scrollTop = 0;
 
   /* Sur une nouvelle tâche, le curseur se pose directement dans le sujet */
   if (sheetIsNew) {
     const f = $("#f-sujet");
-    if (f) { f.focus(); }
+    if (f) f.focus();
   }
+}
+
+/* Champ texte, date ou long de la fiche */
+function sheetField(t, c, half) {
+  const wrap = el("div", { class:"form-field" + (half ? " half" : "") + (c.key === "rex" ? " is-rex" : "") });
+  wrap.appendChild(el("label", { for:"f-" + c.key }, c.label));
+  let f;
+  if (c.type === "date") f = el("input", { type:"date", id:"f-" + c.key });
+  else if (c.type === "long") f = el("textarea", { id:"f-" + c.key, rows: c.key === "objectif" ? "2" : "3" });
+  else f = el("input", { type:"text", id:"f-" + c.key });
+  f.value = t[c.key] || "";
+  if (c.key === "rex") f.placeholder = "Ce qui a marché, ce qu'on refait, ce qu'on évite la prochaine fois.";
+
+  let badge = null;
+  if (c.key === "echeance") {
+    const line = el("div", { class:"field-inline" });
+    badge = el("span");
+    line.append(f, badge);
+    wrap.appendChild(line);
+  } else wrap.appendChild(f);
+
+  const majBadge = () => {
+    if (!badge) return;
+    const r = relOf(f.value);
+    badge.className = r ? r.cls : "";
+    badge.textContent = r ? r.label : "";
+  };
+  majBadge();
+  f.addEventListener("input", () => {
+    t[c.key] = f.value;
+    touch(t); save(); queueSync();
+    if (c.key === "sujet") $("#sheet-title").textContent = f.value || "Nouvelle tâche";
+    majBadge();
+  });
+  return wrap;
+}
+
+/* Statut en boutons, comme dans le filtre de la liste */
+function sheetStatut(t, c) {
+  const wrap = el("div", { class:"form-field" });
+  wrap.appendChild(el("span", { class:"lbl", id:"lbl-statut" }, c.label));
+  const grp = el("div", { class:"seg-group", role:"group", "aria-labelledby":"lbl-statut" });
+  STATUT_ORDER.forEach(k => {
+    const b = el("button", { type:"button", class:"seg", "aria-pressed": String((t.statut || "en-cours") === k) }, STATUTS[k].label);
+    b.addEventListener("click", () => {
+      t.statut = k; touch(t); save(); queueSync();
+      $$(".seg", grp).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      renderView();
+    });
+    grp.appendChild(b);
+  });
+  wrap.appendChild(grp);
+  return wrap;
+}
+
+/* Difficulté : cinq étoiles */
+function sheetScore(t, c, half) {
+  const wrap = el("div", { class:"form-field" + (half ? " half" : "") });
+  wrap.appendChild(el("span", { class:"lbl" }, c.label));
+  const row = el("div", { class:"score-row" });
+  const note = el("span", { class:"score-note" }, t.score ? t.score + " / 5" : "Non noté");
+  for (let i = 1; i <= 5; i++) {
+    const b = el("button", { type:"button", class:"star-btn" + (i <= (t.score || 0) ? " is-on" : ""), "aria-label":"Note " + i + " sur 5" }, "★");
+    b.addEventListener("click", () => {
+      t.score = t.score === i ? null : i;
+      touch(t); save(); queueSync();
+      $$(".star-btn", row).forEach((x, j) => x.classList.toggle("is-on", j < (t.score || 0)));
+      note.textContent = t.score ? t.score + " / 5" : "Non noté";
+    });
+    row.appendChild(b);
+  }
+  row.appendChild(note);
+  wrap.appendChild(row);
+  return wrap;
+}
+
+/* Tags en étiquettes : Entrée ou virgule pour ajouter, croix pour retirer */
+function sheetTags(t) {
+  const wrap = el("div", { class:"form-field" });
+  wrap.appendChild(el("label", { for:"s-tags" }, "Tags"));
+  const row = el("div", { class:"tag-edit" });
+  const input = el("input", { type:"text", id:"s-tags", class:"tag-add", placeholder:"+ Ajouter", list:"tags-connus", autocomplete:"off" });
+  const dl = el("datalist", { id:"tags-connus" });
+  [...new Set(live().flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, "fr"))
+    .forEach(tg => dl.appendChild(el("option", { value:tg })));
+  const changed = () => { touch(t); save(); queueSync(); refreshTagSelects(); };
+  const render = () => {
+    $$(".tag-chip", row).forEach(n => n.remove());
+    (t.tags || []).forEach(tg => {
+      const chip = el("span", { class:tagCls(tg) }, tg);
+      const x = el("button", { type:"button", class:"tag-x", "aria-label":"Retirer le tag " + tg });
+      x.innerHTML = ICO.x;
+      x.addEventListener("click", () => { t.tags = (t.tags || []).filter(v => v !== tg); changed(); render(); input.focus(); });
+      chip.appendChild(x);
+      row.insertBefore(chip, input);
+    });
+  };
+  const ajouter = () => {
+    const vals = input.value.split(",").map(v => v.trim()).filter(Boolean);
+    if (!vals.length) return;
+    t.tags = [...new Set([...(t.tags || []), ...vals])];
+    input.value = "";
+    changed(); render();
+  };
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); ajouter(); }
+    else if (e.key === "Backspace" && !input.value && (t.tags || []).length) {
+      t.tags = t.tags.slice(0, -1); changed(); render();
+    }
+  });
+  input.addEventListener("blur", ajouter);
+  row.append(input, dl);
+  render();
+  wrap.appendChild(row);
+  return wrap;
 }
 
 /* Validation : une nouvelle tâche restée entièrement vide est abandonnée */
@@ -801,7 +986,7 @@ function validateSheet() {
   const t = data.tasks.find(x => x.id === sheetId);
   if (t && sheetIsNew) {
     const keys = ["sujet","collaboration","objectif","echeance","action","commentaire","rex"];
-    if (keys.every(k => !String(t[k] || "").trim())) {
+    if (keys.every(k => !String(t[k] || "").trim()) && !aDesPJ(t)) {
       t.deleted = true; t.deletedAt = new Date().toISOString(); touch(t);
       save(); queueSync();
       closeSheet();
@@ -813,6 +998,7 @@ function validateSheet() {
   closeSheet();
 }
 function closeSheet() {
+  demonterPJ();
   $("#sheet-backdrop").hidden = true;
   document.body.style.overflow = "";
   sheetId = null;
@@ -828,42 +1014,76 @@ function renderArchives() {
   const box = $("#rex-list");
   box.innerHTML = "";
   $("#empty-archives").hidden = list.length > 0;
+  renderRexSeg();
 
   list.forEach((t, i) => {
     const card = el("article", { class:"rex-card", "data-id":t.id });
     card.style.animationDelay = Math.min(i * 30, 400) + "ms";
 
-    const top = el("div", { class:"rex-top" });
-    top.appendChild(el("h3", { class:"rex-sujet" }, t.sujet || "Sans sujet"));
-    const meta = el("div", { class:"rex-meta" });
-    if (t.collaboration) meta.appendChild(el("span", { class:"chip chip-collab" }, t.collaboration));
-    if (t.date) meta.appendChild(el("span", { class:"chip chip-date" }, "Ouverte le " + frDate(t.date)));
-    if (t.archivedAt) meta.appendChild(el("span", { class:"chip chip-date" }, "Close le " + frDate(t.archivedAt.slice(0, 10))));
-    const delay = leadTime(t);
-    if (delay !== null) meta.appendChild(el("span", { class:"chip chip-delay" }, delay + " j de traitement"));
-    top.appendChild(meta);
-    card.appendChild(top);
-
-    const bodyEl = el("div", { class:"rex-body" });
-    ["objectif", "action", "commentaire", "rex"].forEach(k => {
-      if (!t[k]) return;
-      const f = el("div", { class:"rex-field" + (k === "rex" ? " is-rex" : "") });
-      f.appendChild(el("span", { class:"rex-label" }, labelOf(k)));
-      f.appendChild(el("p", { class:"rex-value" }, t[k]));
-      bodyEl.appendChild(f);
-    });
-    if (!t.rex) {
-      const f = el("div", { class:"rex-field is-rex" });
-      f.appendChild(el("span", { class:"rex-label" }, labelOf("rex")));
-      f.appendChild(el("p", { class:"rex-value", style:"color:#8F8F8F" }, "À écrire — que retenir de cette tâche ?"));
-      bodyEl.appendChild(f);
+    /* Colonne de gauche : le contexte */
+    const side = el("div", { class:"rex-side" });
+    if ((t.tags || []).length) {
+      const tr = el("div", { class:"tag-row" });
+      t.tags.forEach(tg => tr.appendChild(el("span", { class:tagCls(tg) }, tg)));
+      side.appendChild(tr);
     }
-    card.appendChild(bodyEl);
+    const info = (label, valeur) => {
+      const d = el("div");
+      d.append(el("span", { class:"ml" }, label));
+      if (valeur instanceof Node) d.appendChild(valeur); else d.append(valeur);
+      side.appendChild(d);
+    };
+    info(labelOf("collaboration"), t.collaboration || "—");
+    const lt = leadTime(t);
+    const fin = String(t.archivedAt || "").slice(0, 10);
+    const duree = el("span");
+    if (lt !== null) duree.appendChild(el("strong", {}, lt + (lt > 1 ? " jours" : " jour")));
+    duree.append((lt !== null ? " · " : "") + "du " + frDate(t.date) + " au " + frDate(fin));
+    info("Durée", duree);
+    let ech = "sans échéance";
+    if (t.echeance && fin) {
+      const ecart = Math.round((new Date(fin + "T00:00:00") - new Date(t.echeance + "T00:00:00")) / 864e5);
+      ech = ecart <= 0 ? "tenue (" + frDate(t.echeance) + ")" : "dépassée de " + ecart + " j";
+    }
+    info("Échéance", ech);
+    if (t.score) info("Difficulté", "★".repeat(t.score) + "☆".repeat(5 - t.score));
+    card.appendChild(side);
 
-    const acts = el("div", { class:"rex-actions" });
-    acts.appendChild(el("button", { class:"mini-btn", "data-act":"open" }, t.rex ? "Modifier le REX" : "Écrire le REX"));
-    acts.appendChild(el("button", { class:"mini-btn", "data-act":"restore" }, "Réactiver"));
-    card.appendChild(acts);
+    /* Colonne principale : le REX */
+    const main = el("div", { class:"rex-main" });
+    const top = el("div", { class:"rex-top" });
+    const h = el("h3", { class:"rex-sujet" });
+    h.appendChild(el("button", { type:"button", "data-act":"open" }, t.sujet || "Sans sujet"));
+    const links = el("div", { class:"rex-links" });
+    links.append(el("button", { type:"button", class:"link-btn", "data-act":"open" }, "Modifier"),
+                 el("button", { type:"button", class:"link-btn", "data-act":"restore" }, "Réactiver"));
+    top.append(h, links);
+    main.appendChild(top);
+
+    if (t.objectif) {
+      const o = el("p", { class:"rex-obj" });
+      o.append(el("strong", {}, labelOf("objectif") + " · "), t.objectif);
+      main.appendChild(o);
+    }
+    const aDesCaptures = PJ() && (t.captures || []).length;
+    if ((t.rex || "").trim()) {
+      main.appendChild(el("div", { class:"rex-text" }, t.rex));
+    } else {
+      const todo = el("div", { class:"rex-todo" });
+      const txt = el("span");
+      txt.append(el("strong", {}, "REX à rédiger."), el("span", { class:"muted" }, " Deux lignes suffisent, tant que c'est encore frais."));
+      todo.append(txt, el("button", { type:"button", class:"dark-btn", "data-act":"open" }, "Écrire le REX"));
+      if (aDesCaptures && !PJ().rexCaptures.aDesCapturesRex(t)) {
+        todo.appendChild(el("button", { type:"button", class:"ghost-btn", "data-act":"open" }, "Choisir avant / après"));
+      }
+      main.appendChild(todo);
+    }
+    if (PJ() && PJ().rexCaptures.aDesCapturesRex(t)) {
+      const slot = el("div", { class:"rex-captures" });
+      main.appendChild(slot);
+      PJ().rexCaptures.affichage(t).then(b => slot.appendChild(b));
+    }
+    card.appendChild(main);
     box.appendChild(card);
   });
 }
@@ -880,154 +1100,132 @@ function leadTime(t) {
 function renderBoard() {
   const a = actives(), ar = archived(), all = live();
   const late = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d < 0; });
-  const week = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= 0 && d <= 7; });
+  const soon = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= 0 && d <= 7; });
+  const blocked = a.filter(t => t.statut === "bloquee");
   const rate = all.length ? Math.round((ar.length / all.length) * 100) : 0;
-  const delays = ar.map(leadTime).filter(v => v !== null);
-  const avg = delays.length ? Math.round(delays.reduce((s, v) => s + v, 0) / delays.length) : null;
 
+  const bd = $("#bord-date");
+  if (bd) bd.textContent = "Situation au " + new Date().toLocaleDateString("fr-FR", { day:"numeric", month:"long", year:"numeric" });
+
+  /* Chiffres clés */
   const kpis = [
-    { n:a.length,   l:"Tâches en cours", c:"k-blue",   note:`${new Set(a.map(t => t.collaboration).filter(Boolean)).size} collaboration(s) engagée(s)` },
-    { n:late.length,l:"En retard",       c:"k-orange", note:late.length ? "À traiter en priorité" : "Rien ne traîne" },
-    { n:week.length,l:"Sous 7 jours",    c:"k-yellow", note:"Échéances de la semaine" },
-    { n:ar.length,  l:"Archivées",       c:"k-green",  note:`${ar.filter(t => t.rex).length} REX rédigés` },
-    { n:rate + "%", l:"Taux de réalisation", c:"k-purple", note: avg !== null ? `${avg} j en moyenne par tâche` : "Pas encore de moyenne" }
+    { n:a.length, l:"Tâches actives" },
+    { n:late.length, l:"En retard", c:"is-late" },
+    { n:soon.length, l:"Échéance sous 7 jours" },
+    { n:blocked.length, l:"Bloquées", c:"is-blocked" },
+    { n:ar.length, l:"Archivées en REX" },
+    { n:rate + "%", l:`Taux de réalisation · ${ar.length} sur ${all.length}`, c:"is-rate" }
   ];
   const row = $("#kpi-row");
   row.innerHTML = "";
   kpis.forEach(k => {
-    const c = el("article", { class:"kpi " + k.c });
-    c.appendChild(el("span", { class:"kpi-label" }, k.l));
-    const num = el("div", { class:"kpi-num" }, "0");
-    c.appendChild(num);
-    c.appendChild(el("p", { class:"kpi-note" }, k.note));
-    row.appendChild(c);
+    const box = el("div", { class:"kpi" + (k.c ? " " + k.c : "") });
+    const num = el("span", { class:"kv" }, "0");
+    box.append(num, el("span", { class:"kl" }, k.l));
+    row.appendChild(box);
     countUp(num, k.n);
   });
 
-  /* Activité par mois */
+  /* Tâches actives par mois de création, sur six mois */
   const months = [];
   const now = new Date();
   for (let i = 5; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    /* Clé construite en heure locale : toISOString() recule d'un mois
-       dès que le fuseau est en avance sur UTC. */
+    /* Clé en heure locale : toISOString() recule d'un mois quand le fuseau est en avance sur UTC. */
     const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-    months.push({ key, name: MONTHS[d.getMonth()], open:0, done:0 });
+    months.push({ key, name:MONTHS[d.getMonth()], n:0 });
   }
-  all.forEach(t => {
-    const c = months.find(m => m.key === String(t.date || t.createdAt || "").slice(0, 7));
-    if (c) c.open++;
-    if (t.archivedAt) {
-      const d = months.find(m => m.key === t.archivedAt.slice(0, 7));
-      if (d) d.done++;
-    }
+  let anciennes = 0;
+  a.forEach(t => {
+    const m = months.find(x => x.key === String(t.date || t.createdAt || "").slice(0, 7));
+    if (m) m.n++; else anciennes++;
   });
-  const mMax = Math.max(1, ...months.map(m => Math.max(m.open, m.done)));
+  const mMax = Math.max(1, ...months.map(m => m.n));
   const cm = $("#chart-months");
   cm.innerHTML = "";
+  const chart = el("div", { class:"vchart", role:"img",
+    "aria-label": months.map(m => m.name + " : " + m.n).join(", ") });
+  const labels = el("div", { class:"vlabels", "aria-hidden":"true" });
   months.forEach(m => {
-    const wrap = el("div", { class:"month" });
-    const colsBox = el("div", { class:"month-cols" });
-    const c1 = el("span", { class:"month-col c-open", title:`${m.open} créée(s)` });
-    const c2 = el("span", { class:"month-col c-done", title:`${m.done} archivée(s)` });
-    colsBox.append(c1, c2);
-    wrap.append(colsBox, el("span", { class:"month-name" }, m.name));
-    cm.appendChild(wrap);
-    requestAnimationFrame(() => {
-      c1.style.height = Math.max(2, (m.open / mMax) * 100) + "%";
-      c2.style.height = Math.max(2, (m.done / mMax) * 100) + "%";
-    });
+    const c = el("div", { class:"vcol", title:`${m.name} : ${m.n} tâche${m.n > 1 ? "s" : ""} active${m.n > 1 ? "s" : ""} créée${m.n > 1 ? "s" : ""}` });
+    const bar = el("div", { class:"vbar" });
+    c.append(el("span", { class:"vnum" }, String(m.n)), bar);
+    chart.appendChild(c);
+    labels.appendChild(el("span", {}, m.name));
+    requestAnimationFrame(() => { bar.style.height = Math.max(m.n ? 4 : 0, (m.n / mMax) * 150) + "px"; });
   });
+  cm.append(chart, labels);
+  if (anciennes) cm.appendChild(el("p", { class:"cfg-note" }, `+ ${anciennes} tâche${anciennes > 1 ? "s" : ""} active${anciennes > 1 ? "s" : ""} créée${anciennes > 1 ? "s" : ""} avant cette période.`));
 
-  /* État des échéances */
-  const segs = [
-    { l:"En retard",     cls:"st-late",  n:late.length },
-    { l:"Aujourd'hui",   cls:"st-today", n:a.filter(t => daysUntil(t.echeance) === 0).length },
-    { l:"Sous 7 jours",  cls:"st-soon",  n:week.length },
-    { l:"Plus tard",     cls:"seg-later", n:a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d > 7; }).length },
-    { l:"Sans échéance", cls:"seg-noduedate", n:a.filter(t => !t.echeance).length }
-  ];
-  const sMax = Math.max(1, ...segs.map(s => s.n));
+  /* Horizon des échéances */
+  const between = (lo, hi) => a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= lo && d <= hi; }).length;
+  const horizon = [];
+  if (late.length) horizon.push({ l:"En retard", n:late.length, late:true });
+  horizon.push({ l:"Sous 7 jours", n:soon.length },
+               { l:"8 à 30 jours", n:between(8, 30) },
+               { l:"Plus de 30 jours", n:a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d > 30; }).length },
+               { l:"Sans date", n:a.filter(t => !t.echeance).length });
+  const hMax = Math.max(1, ...horizon.map(h => h.n));
   const ce = $("#chart-echeance");
   ce.innerHTML = "";
-  segs.forEach(s => {
-    const r = el("div", { class:"seg-row" });
-    const key = el("div", { class:"seg-key" });
-    const sq = el("i", { class:"dot " + s.cls });
-    sq.style.width = "12px"; sq.style.height = "12px";
-    key.append(sq, document.createTextNode(s.l));
-    const track = el("div", { class:"seg-track" });
-    const fill = el("span", { class:"seg-fill " + s.cls });
-    track.appendChild(fill);
-    r.append(key, track, el("span", { class:"seg-num" }, String(s.n)));
+  horizon.forEach(h => {
+    const r = el("div", { class:"hrow", title:`${h.l} : ${h.n}` });
+    const track = el("div", { class:"htrack" });
+    const bar = el("span", { class:"hbar" + (h.late ? " is-late" : "") });
+    track.appendChild(bar);
+    r.append(el("span", { class:"hname" }, h.l), track, el("span", { class:"hnum" }, String(h.n)));
     ce.appendChild(r);
-    requestAnimationFrame(() => { fill.style.width = (s.n / sMax) * 100 + "%"; });
+    requestAnimationFrame(() => { bar.style.width = (h.n / hMax) * 100 + "%"; });
   });
 
-  /* Top des collaborations — cumul de toutes les tâches, en cours et archivées.
-     Ce sont les personnes qui aident le plus sur les tâches. */
+  /* Top des collaborations : toutes les tâches, en cours et archivées */
   const topEl = $("#chart-top");
-  if (topEl) {
-    topEl.innerHTML = "";
-    const tally = {};
-    live().forEach(t => {
-      const name = (t.collaboration || "").trim();
-      if (!name) return;
-      tally[name] = tally[name] || { total:0, ouvertes:0, closes:0, notes:[] };
-      tally[name].total++;
-      t.archived ? tally[name].closes++ : tally[name].ouvertes++;
-      if (t.score) tally[name].notes.push(t.score);
-    });
-
-    const rank = Object.entries(tally).sort((a, b) => b[1].total - a[1].total);
-    if (!rank.length) {
-      topEl.appendChild(el("p", { class:"cfg-note" },
-        "Le classement apparaîtra dès qu'une tâche portera une collaboration."));
-    } else {
-      const maxT = rank[0][1].total;
-      const podium = ["\u2460", "\u2461", "\u2462"];
-      rank.forEach(([name, v], i) => {
-        const row = el("div", { class:"top-row" + (i < 3 ? " is-podium" : "") });
-        row.appendChild(el("span", { class:"top-rank" }, i < 3 ? podium[i] : String(i + 1)));
-        const mid = el("div", { class:"top-mid" });
-        const hd = el("div", { class:"top-hd" });
-        hd.appendChild(el("span", { class:"top-name" }, name));
-        const dif = v.notes.length
-          ? " · difficulté " + (v.notes.reduce((s, n) => s + n, 0) / v.notes.length).toFixed(1) + "/5"
-          : "";
-        hd.appendChild(el("span", { class:"top-meta" },
-          `${v.total} tâche${v.total > 1 ? "s" : ""} · ${v.ouvertes} en cours · ${v.closes} archivée${v.closes > 1 ? "s" : ""}${dif}`));
-        mid.appendChild(hd);
-        const track = el("div", { class:"top-track" });
-        const fOpen = el("span", { class:"top-fill f-open" });
-        const fDone = el("span", { class:"top-fill f-done" });
-        track.append(fOpen, fDone);
-        mid.appendChild(track);
-        row.appendChild(mid);
-        row.appendChild(el("span", { class:"top-total" }, String(v.total)));
-        topEl.appendChild(row);
-        requestAnimationFrame(() => {
-          fOpen.style.width = (v.ouvertes / maxT) * 100 + "%";
-          fDone.style.width = (v.closes / maxT) * 100 + "%";
-        });
+  topEl.innerHTML = "";
+  const tally = {};
+  all.forEach(t => {
+    const name = (t.collaboration || "").trim();
+    if (!name) return;
+    tally[name] = tally[name] || { total:0, ouvertes:0, closes:0, notes:[] };
+    tally[name].total++;
+    t.archived ? tally[name].closes++ : tally[name].ouvertes++;
+    if (t.score) tally[name].notes.push(t.score);
+  });
+  const rank = Object.entries(tally).sort((x, y) => y[1].total - x[1].total || x[0].localeCompare(y[0], "fr"));
+  const sub = $("#top-sub");
+  if (sub) sub.textContent = "Toutes les tâches, en cours et archivées" + (rank.length > 8 ? ` · ${rank.length - 8} autre${rank.length - 8 > 1 ? "s" : ""}` : "");
+  if (!rank.length) {
+    topEl.appendChild(el("p", { class:"cfg-note" }, "Le classement apparaîtra dès qu'une tâche portera une collaboration."));
+  } else {
+    const maxT = rank[0][1].total;
+    rank.slice(0, 8).forEach(([name, v]) => {
+      const dif = v.notes.length ? ` · difficulté ${(v.notes.reduce((s2, n) => s2 + n, 0) / v.notes.length).toFixed(1)}/5` : "";
+      const r = el("div", { class:"hrow", title:`${name} : ${v.total} tâche${v.total > 1 ? "s" : ""} · ${v.ouvertes} en cours · ${v.closes} archivée${v.closes > 1 ? "s" : ""}${dif}` });
+      const track = el("div", { class:"htrack" });
+      const fo = el("span", { class:"hbar" }), fd = el("span", { class:"hbar is-done" });
+      track.append(fo, fd);
+      r.append(el("span", { class:"hname" }, name), track, el("span", { class:"hnum" }, String(v.total)));
+      topEl.appendChild(r);
+      requestAnimationFrame(() => {
+        fo.style.width = (v.ouvertes / maxT) * 100 + "%";
+        fd.style.width = (v.closes / maxT) * 100 + "%";
       });
-    }
+    });
   }
 
   /* Prochaines échéances */
-  const next = a.filter(t => t.echeance)
-    .sort((x, y) => x.echeance.localeCompare(y.echeance)).slice(0, 6);
+  const next = a.filter(t => t.echeance).sort((x, y) => x.echeance.localeCompare(y.echeance)).slice(0, 6);
   const nl = $("#next-list");
   nl.innerHTML = "";
-  if (!next.length) nl.appendChild(el("li", { class:"cfg-note" }, "Aucune échéance posée pour l'instant."));
+  if (!next.length) nl.appendChild(el("li", { class:"cfg-note", style:"border:0;padding:6px 0" }, "Aucune échéance posée pour l'instant."));
   next.forEach(t => {
     const d = daysUntil(t.echeance);
-    const cls = d < 0 ? "n-late" : d === 0 ? "n-today" : "";
-    const li = el("li", { class:"next-item " + cls, "data-id":t.id, tabindex:"0" });
-    li.appendChild(el("span", { class:"next-sujet" }, t.sujet || "Sans sujet"));
-    const when = d < 0 ? `${-d} j de retard` : d === 0 ? "Aujourd'hui" : `dans ${d} j`;
-    li.appendChild(el("span", { class:"next-when" }, `${frDate(t.echeance)} · ${when}`));
-    li.addEventListener("click", () => openSheet(t.id));
+    const li = el("li");
+    const b = el("button", { type:"button", class:"next-row", title: d < 0 ? (-d) + " j de retard" : d === 0 ? "Aujourd'hui" : "Dans " + d + " j" });
+    b.append(el("span", { class:"next-date" + (d < 0 ? " is-late" : "") }, frDate(t.echeance).slice(0, 5)),
+             el("span", { class:"next-sujet" }, (t.sujet || "Sans sujet") + (t.statut === "bloquee" ? " (bloquée)" : "")),
+             el("span", { class:"next-collab" }, t.collaboration || ""));
+    b.addEventListener("click", () => openSheet(t.id));
+    li.appendChild(b);
     nl.appendChild(li);
   });
 }
@@ -1047,261 +1245,504 @@ function countUp(node, target) {
 }
 
 /* ============================================================
-   Impression — une seule page A4 paysage
+   Impression — documents à la charte Orange
+   Chaque document : en-tête (carré TAF, titre, « by Majin »), filet
+   orange, contenu, pied de page. Les couleurs et les fonds sont
+   imprimés (print-color-adjust), quel que soit le réglage du navigateur.
    ============================================================ */
-function buildPrint(mode) {
+const PCOUL = { "en-cours":"#FF7900", "en-attente":"#FFD200", "bloquee":"#492191", "deleguee":"#085EBD", "archivee":"#50BE87" };
+const P = {
+  head(titre, sous) {
+    return `<header class="pd-head">
+      <div class="pd-logo">TAF</div>
+      <div class="pd-titles"><div class="pd-kicker">Travail à Faire</div><h1>${esc(titre)}</h1>${sous ? `<p>${sous}</p>` : ""}</div>
+      <div class="pd-right"><b class="pd-majin">by Majin</b><span>Édité le ${esc(frDate(todayISO()))}</span></div>
+    </header>`;
+  },
+  foot(gauche) {
+    return `<footer class="pd-foot"><span>${esc(gauche)}</span><span>TAF — Travail à Faire · by Majin</span></footer>`;
+  },
+  statut(t) {
+    const k = t.archived ? "archivee" : (t.statut || "en-cours");
+    return `<span class="pd-badge pd-b-${k}">${esc(t.archived ? "Archivée" : STATUTS[k].label)}</span>`;
+  },
+  rel(iso) {
+    const r = relOf(iso);
+    return r ? `<span class="pd-rel pd-rel-${r.k}">${esc(r.label)}</span>` : "";
+  },
+  tags(t) {
+    return (t.tags || []).map(g => `<span class="pd-tag ${tagCls(g).split(" ")[1]}">${esc(g)}</span>`).join("");
+  },
+  etoiles(n) {
+    return n ? `<span class="pd-stars">${"★".repeat(n)}<i>${"★".repeat(5 - n)}</i></span>` : "";
+  },
+  lignes(n) { return '<div class="pd-line"></div>'.repeat(n); },
+  s(n, mot) { return n + " " + (n > 1 ? mot.split(" ").map(w => w + "s").join(" ") : mot); }
+};
+/* Résumé lisible des filtres actifs de la liste */
+function filtresTexte() {
+  const f = [];
+  if (filters.q) f.push("recherche « " + filters.q + " »");
+  if (filters.statut) f.push(STATUTS[filters.statut].pluriel.toLowerCase());
+  if (filters.collab) f.push(filters.collab);
+  if (filters.tag) f.push("tag " + filters.tag);
+  if (filters.ech) f.push({ late:"en retard", today:"aujourd'hui", "7":"sous 7 jours", none:"sans échéance" }[filters.ech]);
+  return f;
+}
+
+function buildPrint(mode, opts) {
+  const o = opts || {};
   const area = $("#print-area");
-  if (mode === "synthese") return buildPrintSynth(area);
-  if (mode === "bord") return buildPrintBoard();
-  const list = mode === "archives" ? filteredArchives() : filteredActives();
-  const printCols = visCols();
+  if (mode === "synthese") return buildPrintSynth(area, o);
+  if (mode === "bord") return buildPrintBoard(o);
+  if (mode === "fiche") return buildPrintFiche(o.tache, o);
+  if (mode === "calendrier") return buildPrintCalendrier(o);
+  if (mode === "frise") return buildPrintFrise(o);
+  return buildPrintListe(area, mode, o);
+}
 
-  const head = `<div class="p-head">
-      <div class="p-title">${esc(APP_TITLE)}</div>
-      <div class="p-majin">by Majin</div>
-    </div>
-    <div class="p-sub">
-      <span>${mode === "archives" ? "Archives &amp; retours d'expérience" : "Tâches en cours"} — ${list.length} ligne(s)</span>
-      <span>Édité le ${frDate(todayISO())}</span>
-    </div>`;
+/* ── Liste des tâches (A4 paysage) ── */
+function buildPrintListe(area, mode, opts) {
+  const o = { filtres:true, grouper:true, notes:true, blancs:true, unePage:true, ...(opts || {}) };
+  const arch = mode === "archives";
+  const list = arch ? filteredArchives() : (o.filtres ? filteredActives() : sortList(actives()));
+  const pc = visCols();
+  const W = { sujet:24, collaboration:13, objectif:17, echeance:11, action:21, commentaire:18, rex:18, date:8, statut:9, score:8 };
+  const tot = pc.reduce((n, c) => n + (W[c.key] || 12), 0);
+  const ths = `<th class="pd-ck"></th>` + pc.map(c => `<th style="width:${((W[c.key] || 12) / tot * 96).toFixed(1)}%">${esc(c.label)}</th>`).join("");
 
-  const ths = printCols.map(c =>
-    `<th style="width:${pctWidth(c.key)}%">${esc(c.label)}</th>`).join("");
-  const rows = list.map(t => "<tr>" + printCols.map(c => {
-    const v = cellValue(t, c);
-    return `<td class="${c.key === "sujet" ? "p-sujet" : ""}">${esc(v)}</td>`;
-  }).join("") + "</tr>").join("");
+  const cell = (t, c) => {
+    if (c.key === "sujet") return `<td class="pd-sujet"><b>${esc(t.sujet || "Sans sujet")}</b>${(t.tags || []).length ? `<div class="pd-tags">${P.tags(t)}</div>` : ""}</td>`;
+    if (c.key === "echeance") return `<td>${t.echeance ? (arch ? "" : P.rel(t.echeance)) + `<div class="pd-date">${esc(frDate(t.echeance))}</div>` : `<span class="pd-muted">Sans date</span>`}</td>`;
+    if (c.type === "statut") return `<td>${P.statut(t)}</td>`;
+    if (c.type === "score") return `<td>${P.etoiles(t.score)}</td>`;
+    return `<td class="${c.type === "long" || c.key === "objectif" ? "pd-long" : ""}">${esc(cellValue(t, c))}</td>`;
+  };
+  const rail = t => arch ? PCOUL.archivee : ({ late:"#FF7900", today:"#FFD200", soon:"#4BB4E6" }[(relOf(t.echeance) || {}).k] || "transparent");
+  const ligne = t => `<tr><td class="pd-ck" style="box-shadow:inset 3pt 0 0 ${rail(t)}"><span class="pd-box${arch ? " is-done" : ""}"></span></td>${pc.map(c => cell(t, c)).join("")}</tr>`;
 
-  // Lignes vides pour écrire à la main, comme sur le tableau d'origine
-  const blanks = Math.max(0, Math.min(10, 16 - list.length - (mode === "archives" ? 0 : notes().length)));
-  const blankRows = Array.from({ length: blanks },
-    () => `<tr class="p-empty-row">${printCols.map(() => "<td></td>").join("")}</tr>`).join("");
+  let rows;
+  if (!arch && o.grouper) {
+    rows = STATUT_ORDER.map(st => {
+      const g = list.filter(t => (t.statut || "en-cours") === st);
+      return g.length ? `<tr class="pd-grp"><td colspan="${pc.length + 1}"><i style="background:${PCOUL[st]}"></i>${esc(STATUTS[st].label)}<em>${g.length}</em></td></tr>` + g.map(ligne).join("") : "";
+    }).join("");
+  } else rows = list.map(ligne).join("");
 
-  const pending = mode === "archives" ? [] : notes();
+  const pending = (arch || !o.notes) ? [] : notes();
+  const blanks = o.blancs ? Math.max(0, Math.min(10, 16 - list.length - pending.length)) : 0;
+  const blankRows = Array.from({ length:blanks },
+    () => `<tr class="pd-blank"><td class="pd-ck"><span class="pd-box"></span></td>${pc.map(() => "<td></td>").join("")}</tr>`).join("");
   const notesBlock = pending.length
-    ? `<div class="p-notes"><b>Notes en attente</b>${
-        pending.map(n => `<span>${esc(n.texte)}</span>`).join("")}</div>`
+    ? `<section class="pd-notes"><h3>Notes en attente<em>${pending.length}</em></h3><ul>${pending.map(n => `<li>${esc(n.texte)}</li>`).join("")}</ul></section>`
     : "";
 
-  area.innerHTML = head +
-    `<table class="p-table"><thead><tr>${ths}</tr></thead><tbody>${rows}${blankRows}</tbody></table>` +
-    notesBlock +
-    `<div class="p-foot"><span>TAF — Travail à Faire</span><span>by Majin</span></div>`;
+  const late = arch ? 0 : list.filter(t => (relOf(t.echeance) || {}).k === "late").length;
+  const f = (!arch && o.filtres) ? filtresTexte() : [];
+  const sous = P.s(list.length, arch ? "tâche archivée" : "tâche active") +
+    (late ? ` · <b class="pd-late">${late} en retard</b>` : "") +
+    (f.length ? " · filtres : " + esc(f.join(", ")) : "");
 
-  fitToPage(area);
+  area.innerHTML = `<div class="pd">` +
+    P.head(arch ? "Archives et retours d'expérience" : "Tâches en cours", sous) +
+    `<table class="pd-table"><thead><tr>${ths}</tr></thead><tbody>${rows}${blankRows}</tbody></table>` +
+    notesBlock + P.foot(arch ? "Archives" : "Liste des tâches") + `</div>`;
+  fitToPage(area, { fit:o.unePage });
 }
-function buildPrintBoard() {
+
+/* ── Tableau de bord (A4 paysage) ── */
+function buildPrintBoard(opts) {
+  const o = { prochaines:true, points:false, ...(opts || {}) };
+  const area = $("#print-area");
   const a = actives(), ar = archived(), all = live();
   const late = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d < 0; });
-  const week = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= 0 && d <= 7; });
+  const soon = a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= 0 && d <= 7; });
+  const blocked = a.filter(t => t.statut === "bloquee");
   const rate = all.length ? Math.round((ar.length / all.length) * 100) : 0;
-  const delays = ar.map(leadTime).filter(v => v !== null);
-  const avg = delays.length ? Math.round(delays.reduce((s, v) => s + v, 0) / delays.length) : null;
 
-  /* ── Indicateurs de tête ── */
   const kpis = [
-    ["Tâches en cours", a.length],
-    ["En retard", late.length],
-    ["Sous 7 jours", week.length],
-    ["Archivées", ar.length],
-    ["Taux de réalisation", rate + "%"],
-    ["Délai moyen", avg === null ? "—" : avg + " j"]
+    [a.length, "Tâches actives", ""], [late.length, "En retard", "is-late"], [soon.length, "Échéance sous 7 jours", ""],
+    [blocked.length, "Bloquées", "is-blocked"], [ar.length, "Archivées en REX", ""],
+    [rate + " %", `Taux de réalisation · ${ar.length} sur ${all.length}`, "is-rate"]
   ];
 
-  /* ── Répartition par statut ── */
-  const parStatut = STATUT_ORDER.map(k => [
-    STATUTS[k].label,
-    a.filter(t => (t.statut || "en-cours") === k).length
-  ]);
+  /* Tâches actives par mois de création, sur six mois */
+  const now = new Date(), months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"), name: MONTHS[d.getMonth()], n:0 });
+  }
+  a.forEach(t => { const m = months.find(x => x.key === String(t.date || t.createdAt || "").slice(0, 7)); if (m) m.n++; });
+  const mMax = Math.max(1, ...months.map(m => m.n));
 
-  /* ── État des échéances ── */
-  const parEcheance = [
-    ["En retard", late.length],
-    ["Aujourd'hui", a.filter(t => daysUntil(t.echeance) === 0).length],
-    ["Sous 7 jours", week.length],
-    ["Plus tard", a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d > 7; }).length],
-    ["Sans échéance", a.filter(t => !t.echeance).length]
-  ];
+  /* Horizon des échéances */
+  const between = (lo, hi) => a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= lo && d <= hi; }).length;
+  const horizon = [["En retard", late.length, "#FF7900"], ["Sous 7 jours", soon.length, "#FF7900"], ["8 à 30 jours", between(8, 30), "#FF7900"],
+    ["Plus de 30 jours", a.filter(t => { const d = daysUntil(t.echeance); return d !== null && d > 30; }).length, "#FF7900"],
+    ["Sans date", a.filter(t => !t.echeance).length, "#8F8F8F"]];
+  const hMax = Math.max(1, ...horizon.map(h => h[1]));
 
-  /* ── Top des collaborations ── */
+  /* Top des collaborations */
   const tally = {};
   all.forEach(t => {
     const n = (t.collaboration || "").trim();
     if (!n) return;
-    tally[n] = tally[n] || { total:0, ouvertes:0, closes:0, notes:[] };
-    tally[n].total++;
-    t.archived ? tally[n].closes++ : tally[n].ouvertes++;
-    if (t.score) tally[n].notes.push(t.score);
+    tally[n] = tally[n] || { total:0, ouvertes:0, closes:0 };
+    tally[n].total++; t.archived ? tally[n].closes++ : tally[n].ouvertes++;
   });
-  const top = Object.entries(tally)
-    .sort((x, y) => y[1].total - x[1].total)
-    .slice(0, 10)
-    .map(([n, v], i) => [
-      i + 1, n, v.total, v.ouvertes, v.closes,
-      v.notes.length ? (v.notes.reduce((s, x) => s + x, 0) / v.notes.length).toFixed(1) : "—"
-    ]);
+  const top = Object.entries(tally).sort((x, y) => y[1].total - x[1].total || x[0].localeCompare(y[0], "fr")).slice(0, 7);
+  const tMax = top.length ? top[0][1].total : 1;
 
-  /* ── Activité sur six mois ── */
-  const now = new Date(), months = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-    months.push({ key, name: MONTHS[d.getMonth()], open:0, done:0 });
-  }
-  all.forEach(t => {
-    const c = months.find(m => m.key === String(t.date || t.createdAt || "").slice(0, 7));
-    if (c) c.open++;
-    if (t.archivedAt) {
-      const d = months.find(m => m.key === t.archivedAt.slice(0, 7));
-      if (d) d.done++;
-    }
-  });
+  const hrow = (label, n, parts) => `<div class="pd-hrow"><span>${esc(label)}</span><div class="pd-track">${
+    parts.map(([w, c]) => `<i style="width:${w}%;background:${c}"></i>`).join("")}</div><b>${n}</b></div>`;
 
-  /* ── Tâches à traiter : le cœur du document ── */
-  const urgent = a.filter(t => t.echeance)
-    .sort((x, y) => x.echeance.localeCompare(y.echeance))
-    .slice(0, 14)
-    .map(t => {
-      const d = daysUntil(t.echeance);
-      return [
-        frDate(t.echeance),
-        d < 0 ? `${-d} j de retard` : d === 0 ? "aujourd'hui" : `dans ${d} j`,
-        t.sujet || "—",
-        t.collaboration || "—",
-        (STATUTS[t.statut || "en-cours"] || STATUTS["en-cours"]).label,
-        t.score ? "★".repeat(t.score) : "",
-        d < 0 ? "late" : d === 0 ? "today" : ""
-      ];
-    });
+  const next = a.filter(t => t.echeance).sort((x, y) => x.echeance.localeCompare(y.echeance)).slice(0, 8);
 
-  /* ── Tags les plus employés ── */
-  const tagTally = {};
-  all.forEach(t => (t.tags || []).forEach(g => { tagTally[g] = (tagTally[g] || 0) + 1; }));
-  const tags = Object.entries(tagTally).sort((x, y) => y[1] - x[1]).slice(0, 8);
-
-  /* ── Assemblage ── */
-  const miniTable = (title, rows, headers) =>
-    `<section class="p-block">
-       <h3>${esc(title)}</h3>
-       <table class="p-mini">
-         ${headers ? `<thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>` : ""}
-         <tbody>${rows.map(r => `<tr>${r.map((c, i) =>
-           `<td class="${i === 0 ? "p-c1" : "p-cn"}">${esc(String(c))}</td>`).join("")}</tr>`).join("")}
-         </tbody>
-       </table>
-     </section>`;
-
-  const head = `<div class="p-head">
-      <div class="p-title">${esc(APP_TITLE)} — TABLEAU DE BORD</div>
-      <div class="p-majin">by Majin</div>
-    </div>
-    <div class="p-sub">
-      <span>${all.length} tâche(s) suivie(s) · ${Object.keys(tally).length} collaboration(s) ·
-        ${ar.filter(t => t.rex).length} REX rédigé(s)</span>
-      <span>Édité le ${frDate(todayISO())}</span>
-    </div>`;
-
-  const kpiRow = `<div class="p-kpi-row">${kpis.map(([l, n]) =>
-    `<div class="p-kpi"><strong>${esc(String(n))}</strong><span>${esc(l)}</span></div>`).join("")}</div>`;
-
-  const urgentTable = urgent.length
-    ? `<section class="p-block p-block-wide">
-         <h3>Prochaines échéances</h3>
-         <table class="p-mini p-urgent">
-           <thead><tr><th>Échéance</th><th>Délai</th><th>Sujet</th><th>Collaboration</th><th>Statut</th><th>Diff.</th></tr></thead>
-           <tbody>${urgent.map(r =>
-             `<tr class="${r[6]}">${r.slice(0, 6).map((c, i) =>
-               `<td class="${i === 2 ? "p-sujet" : ""}">${esc(String(c))}</td>`).join("")}</tr>`).join("")}
-           </tbody>
-         </table>
-       </section>`
-    : "";
-
-  $("#print-area").innerHTML = head + kpiRow +
-    `<div class="p-board-grid">` +
-      miniTable("Répartition par statut", parStatut) +
-      miniTable("État des échéances", parEcheance) +
-      miniTable("Activité par mois", months.map(m => [m.name, m.open, m.done]),
-                ["Mois", "Créées", "Archivées"]) +
-      (tags.length ? miniTable("Tags les plus employés", tags) : "") +
-    `</div>` +
-    (top.length
-      ? `<section class="p-block p-block-wide">
-           <h3>Top des collaborations</h3>
-           <table class="p-mini p-top">
-             <thead><tr><th>#</th><th>Collaboration</th><th>Total</th><th>En cours</th><th>Archivées</th><th>Difficulté</th></tr></thead>
-             <tbody>${top.map(r => `<tr>${r.map((c, i) =>
-               `<td class="${i === 1 ? "p-sujet" : ""}">${esc(String(c))}</td>`).join("")}</tr>`).join("")}
-             </tbody>
-           </table>
-         </section>`
-      : "") +
-    urgentTable +
-    `<div class="p-foot"><span>TAF — Travail à Faire</span><span>by Majin</span></div>`;
-
-  fitToPage($("#print-area"));
-}
-
-function buildPrintSynth(area) {
-  const d = synthData(synthRange);
-  const head = `<div class="p-head">
-      <div class="p-title">SYNTHÈSE REX — ${esc(d.bounds.label.toUpperCase())}</div>
-      <div class="p-majin">by Majin</div>
-    </div>
-    <div class="p-sub">
-      <span>TAF — Travail à Faire · ${d.stats.closes} tâche(s) close(s) ·
-        ${d.stats.avec} REX rédigé(s) · ${d.stats.collabs} collaboration(s) ·
-        délai moyen ${d.stats.moyen === null ? "—" : d.stats.moyen + " j"}</span>
-      <span>Édité le ${frDate(todayISO())}</span>
-    </div>`;
-
-  /* Le REX seul ne dit rien hors contexte : on rappelle la tâche entière. */
-  const champ = (label, valeur) => valeur
-    ? `<div class="p-f"><span>${esc(label)}</span><p>${esc(valeur)}</p></div>` : "";
-
-  const groups = Object.entries(d.groups)
-    .sort((a, b) => b[1].length - a[1].length)
-    .map(([name, items]) => `<section class="p-group">
-        <h3>${esc(name)} <em>${items.length}</em></h3>
-        ${items.map(t => {
-          const notes = (t.comments || []).filter(c => !c.deleted)
-            .sort((x, y) => String(x.at).localeCompare(String(y.at)));
-          return `<div class="p-item">
-            <b>${esc(t.sujet || "Sans sujet")}</b>
-            <i>Ouverte le ${esc(frDate(t.date))} · close le ${esc(frDate(String(t.archivedAt).slice(0, 10)))}${
-              leadTime(t) !== null ? " · " + leadTime(t) + " j de traitement" : ""}${
-              t.score ? " · difficulté " + "★".repeat(t.score) : ""}${
-              (t.tags || []).length ? " · " + esc(t.tags.join(", ")) : ""}</i>
-            ${champ(labelOf("objectif"), t.objectif)}
-            ${champ(labelOf("action"), t.action)}
-            ${champ(labelOf("commentaire"), t.commentaire)}
-            ${notes.length ? `<div class="p-f p-journal"><span>Journal de bord</span>${
-              notes.map(c => `<p><em>${esc(frDate(c.at.slice(0, 10)))}</em> ${esc(c.texte)}</p>`).join("")
-            }</div>` : ""}
-            <div class="p-f p-rex"><span>${esc(labelOf("rex"))}</span><p>${
-              esc((t.rex || "").trim() || "REX non rédigé.")}</p></div>
-          </div>`;
-        }).join("")}
-      </section>`).join("");
-
-  area.innerHTML = head + `<div class="p-synth">${groups}</div>` +
-    `<div class="p-foot"><span>Retours d'expérience — ${esc(d.bounds.label)}</span><span>by Majin</span></div>`;
-
+  area.innerHTML = `<div class="pd">` +
+    P.head("Tableau de bord", "Situation au " + esc(dateLongue(todayISO()).replace(/^\w+ /, "")) + ` · ${P.s(all.length, "tâche suivie")} · ${P.s(Object.keys(tally).length, "collaboration")}`) +
+    `<div class="pd-kpis">${kpis.map(([n, l, c]) => `<div class="pd-kpi ${c}"><b>${esc(String(n))}</b><span>${esc(l)}</span></div>`).join("")}</div>` +
+    `<div class="pd-grid3">
+       <section class="pd-panel"><h3>Tâches actives par mois de création</h3>
+         <div class="pd-vchart">${months.map(m => `<div class="pd-vcol"><b>${m.n}</b><i style="height:${Math.round(m.n / mMax * 100)}%"></i></div>`).join("")}</div>
+         <div class="pd-vlab">${months.map(m => `<span>${esc(m.name)}</span>`).join("")}</div></section>
+       <section class="pd-panel"><h3>Horizon des échéances</h3>${horizon.map(([l, n, c]) => hrow(l, n, [[n / hMax * 100, c]])).join("")}</section>
+       <section class="pd-panel"><h3>Top des collaborations</h3>${
+         top.length ? top.map(([n, v]) => hrow(n, v.total, [[v.ouvertes / tMax * 100, "#FF7900"], [v.closes / tMax * 100, "#50BE87"]])).join("") +
+           `<div class="pd-legend"><span><i style="background:#FF7900"></i>En cours</span><span><i style="background:#50BE87"></i>Archivées</span></div>`
+         : `<p class="pd-muted">Aucune collaboration renseignée.</p>`}</section>
+     </div>` +
+    ((o.prochaines || o.points) ? `<div class="${o.prochaines && o.points ? "pd-grid2" : ""}">` +
+      (o.prochaines ? `<section class="pd-panel"><h3>Prochaines échéances</h3>${next.length
+        ? `<table class="pd-table pd-compact"><thead><tr><th style="width:13%">Échéance</th><th style="width:15%">Délai</th><th>Sujet</th><th style="width:20%">Collaboration</th><th style="width:13%">Statut</th></tr></thead><tbody>${
+          next.map(t => `<tr><td>${esc(frDate(t.echeance))}</td><td>${P.rel(t.echeance)}</td><td class="pd-sujet"><b>${esc(t.sujet || "Sans sujet")}</b></td><td>${esc(t.collaboration || "")}</td><td>${P.statut(t)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="pd-muted">Aucune échéance posée.</p>`}</section>` : "") +
+      (o.points ? `<section class="pd-panel pd-points"><h3>Points à remonter</h3>${P.lignes(7)}</section>` : "") +
+    `</div>` : "") +
+    P.foot("Tableau de bord") + `</div>`;
   fitToPage(area);
 }
 
-function fitToPage(area) {
-  const PAGE_W = 1050, PAGE_H = 720;   // A4 paysage moins les marges, en px @96dpi
+/* ── Synthèse REX (A4 portrait, deux colonnes) ── */
+function buildPrintSynth(area, opts) {
+  const o = { contexte:true, journal:true, vides:true, captures:true, unePage:true, ...(opts || {}) };
+  const d = synthData(o.range || synthRange);
+  if (!o.vides) {
+    Object.keys(d.groups).forEach(k => {
+      d.groups[k] = d.groups[k].filter(t => (t.rex || "").trim());
+      if (!d.groups[k].length) delete d.groups[k];
+    });
+  }
+  const champ = (label, valeur) => valeur ? `<div class="pd-f"><span>${esc(label)}</span><p>${esc(valeur)}</p></div>` : "";
+  const stats = [[d.stats.closes, "tâches closes"], [d.stats.avec + " / " + d.stats.closes, "REX rédigés"],
+                 [d.stats.collabs, "collaborations"], [d.stats.moyen === null ? "—" : d.stats.moyen + " j", "délai moyen"]];
+
+  const groups = Object.entries(d.groups).sort((a, b) => b[1].length - a[1].length).map(([name, items]) =>
+    `<section class="pd-group"><h3>${esc(name)}<em>${P.s(items.length, "tâche")}</em></h3>${items.map(t => {
+      const journal = (t.comments || []).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      const lt = leadTime(t);
+      return `<article class="pd-item">
+        <h4>${esc(t.sujet || "Sans sujet")}</h4>
+        <p class="pd-meta">Ouverte le ${esc(frDate(t.date))} · close le ${esc(frDate(String(t.archivedAt).slice(0, 10)))}${lt !== null ? " · " + lt + " j" : ""}${t.score ? " · " + P.etoiles(t.score) : ""}</p>
+        ${(t.tags || []).length ? `<div class="pd-tags">${P.tags(t)}</div>` : ""}
+        ${o.contexte ? champ(labelOf("objectif"), t.objectif) + champ(labelOf("action"), t.action) + champ(labelOf("commentaire"), t.commentaire) : ""}
+        ${o.journal && journal.length ? `<div class="pd-f"><span>Journal de bord</span>${journal.map(c => `<p><b>${esc(frDate(c.at.slice(0, 10)))}</b> ${esc(c.texte)}</p>`).join("")}</div>` : ""}
+        ${(t.rex || "").trim() ? `<div class="pd-rexbox"><span>${esc(labelOf("rex"))}</span>${esc(t.rex.trim())}</div>`
+          : `<div class="pd-rexvide"><b>REX à rédiger</b>${P.lignes(2)}</div>`}
+        ${o.captures && PJ() && PJ().rexCaptures.aDesCapturesRex(t) ? `<div class="pd-f"><span>Avant / après</span><div data-rexcap="${esc(t.id)}"></div></div>` : ""}
+      </article>`;
+    }).join("")}</section>`).join("");
+
+  area.innerHTML = `<div class="pd">` +
+    P.head("Synthèse REX — " + d.bounds.label, "Retours d'expérience des tâches closes sur la période") +
+    `<div class="pd-stats">${stats.map(([n, l]) => `<div class="pd-kpi"><b>${esc(String(n))}</b><span>${esc(l)}</span></div>`).join("")}</div>` +
+    (groups ? `<div class="pd-cols2">${groups}</div>` : `<p class="pd-muted">Aucune tâche archivée sur cette période.</p>`) +
+    `<section class="pd-retenir"><h3>À retenir pour la suite</h3>${P.lignes(3)}</section>` +
+    P.foot("Synthèse REX · " + d.bounds.label) + `</div>`;
+  fitToPage(area, { portrait:true, fit:o.unePage });
+
+  /* Vignettes avant / après : chargées depuis IndexedDB, puis on recalcule l'échelle. */
+  const slots = $$("[data-rexcap]", area);
+  if (!slots.length || !PJ()) return Promise.resolve();
+  return Promise.all(slots.map(slot => {
+    const t = data.tasks.find(x => x.id === slot.dataset.rexcap);
+    return t ? PJ().rexCaptures.affichage(t, { impression:true }).then(b => slot.appendChild(b)) : null;
+  })).then(() => fitToPage(area, { portrait:true, fit:o.unePage }), () => fitToPage(area, { portrait:true, fit:o.unePage }));
+}
+
+/* ── Calendrier du mois (A4 paysage) ── */
+function buildPrintCalendrier(opts) {
+  const o = { filtres:true, archives:false, sansDate:true, ...(opts || {}) };
+  const area = $("#print-area");
+  const today = todayISO();
+  const mois = o.mois || calMois || today.slice(0, 7);
+  const [y, m] = mois.split("-").map(Number);
+  const decalage = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const nbJours = new Date(y, m, 0).getDate();
+  const semaines = Math.ceil((decalage + nbJours) / 7);
+  const debut = isoLocal(new Date(y, m - 1, 1 - decalage));
+
+  const liste = o.filtres ? filteredActives() : sortList(actives());
+  const parJour = {};
+  const ajout = (iso, it) => (parJour[iso] = parJour[iso] || []).push(it);
+  liste.filter(t => t.echeance).forEach(t => ajout(t.echeance, { t, arch:false }));
+  if (o.archives) (o.filtres ? archivesFiltrees() : archived()).forEach(t => ajout(String(t.archivedAt).slice(0, 10), { t, arch:true }));
+  const rang = it => it.arch ? 9 : STATUT_ORDER.indexOf(it.t.statut || "en-cours");
+  Object.values(parJour).forEach(l => l.sort((a, b) => rang(a) - rang(b)));
+  const duMois = Object.keys(parJour).filter(k => k.slice(0, 7) === mois);
+  const nb = duMois.reduce((n, k) => n + parJour[k].filter(i => !i.arch).length, 0);
+  const nbLate = duMois.reduce((n, k) => n + parJour[k].filter(i => !i.arch && k < today).length, 0);
+  const sansDate = liste.filter(t => !t.echeance);
+
+  const H = semaines > 5 ? 70 : 84;
+  let corps = "";
+  for (let w = 0; w < semaines; w++) {
+    corps += "<tr>";
+    for (let i = 0; i < 7; i++) {
+      const iso = ajoutJours(debut, w * 7 + i);
+      const items = parJour[iso] || [];
+      const cls = [iso.slice(0, 7) !== mois ? "is-other" : "", i > 4 ? "is-we" : "", iso === today ? "is-today" : ""].filter(Boolean).join(" ");
+      const MAX = 5;
+      corps += `<td class="${cls}" style="height:${H}px"><span class="pd-dnum">${dateDe(iso).getDate()}</span>${
+        items.slice(0, MAX).map(it => `<div class="pd-ev${it.arch ? " is-arch" : ""}${!it.arch && iso < today ? " is-late" : ""}" style="--c:${it.arch ? PCOUL.archivee : PCOUL[it.t.statut || "en-cours"]}">${esc(it.t.sujet || "Sans sujet")}</div>`).join("")}${
+        items.length > MAX ? `<div class="pd-more">+ ${items.length - MAX} autre${items.length - MAX > 1 ? "s" : ""}</div>` : ""}</td>`;
+    }
+    corps += "</tr>";
+  }
+  const f = o.filtres ? filtresTexte() : [];
+  const titre = MOIS[m - 1].replace(/^./, c => c.toUpperCase()) + " " + y;
+
+  area.innerHTML = `<div class="pd">` +
+    P.head("Calendrier — " + titre, P.s(nb, "échéance") + " ce mois-ci" + (nbLate ? ` · <b class="pd-late">${nbLate} en retard</b>` : "") +
+      (f.length ? " · filtres : " + esc(f.join(", ")) : "")) +
+    `<table class="pd-cal"><thead><tr>${JOURS.map((j, i) => `<th class="${i > 4 ? "is-we" : ""}">${esc(j.replace(".", ""))}</th>`).join("")}</tr></thead><tbody>${corps}</tbody></table>` +
+    `<div class="pd-cal-foot">` +
+      (o.sansDate && sansDate.length ? `<section class="pd-nodate"><h3>Sans échéance<em>${sansDate.length}</em></h3><ul>${
+        sansDate.map(t => `<li><i style="background:${PCOUL[t.statut || "en-cours"]}"></i>${esc(t.sujet || "Sans sujet")}${t.collaboration ? ` <span>· ${esc(t.collaboration)}</span>` : ""}</li>`).join("")}</ul></section>` : `<div style="flex:1"></div>`) +
+      `<div class="pd-leg">${STATUT_ORDER.map(k => `<span><i style="background:${PCOUL[k]}"></i>${esc(STATUTS[k].label)}</span>`).join("")}${
+        o.archives ? `<span><i style="background:${PCOUL.archivee}"></i>Archivée</span>` : ""}<span><i class="is-late"></i>En retard</span></div>` +
+    `</div>` + P.foot("Calendrier · " + titre) + `</div>`;
+  fitToPage(area);
+}
+
+/* ── Frise chronologique (A4 paysage) ──
+   Une ligne par tâche, de la création à l'échéance, groupée par statut.
+   Période : « auto » = la même que l'écran, sinon 4, 6 ou 12 mois à partir du mois dernier. */
+function buildPrintFrise(opts) {
+  const o = { periode:"auto", filtres:true, grouper:true, archives:false, ...(opts || {}) };
+  const area = $("#print-area");
+  const today = todayISO();
+  const court = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+
+  const barre = (t, arch) => {
+    let deb = debutTache(t);
+    const fin = arch ? String(t.archivedAt).slice(0, 10) : (t.echeance || today);
+    if (fin < deb) deb = fin;
+    return { t, arch, deb, fin, ech: arch ? null : (t.echeance || null),
+             retard: !arch && t.echeance && t.echeance < today, sansDate: !arch && !t.echeance };
+  };
+  const liste = o.filtres ? filteredActives() : sortList(actives());
+  let groupes = STATUT_ORDER.map(st => ({
+    k:st, label:STATUTS[st].pluriel, c:PCOUL[st],
+    items: liste.filter(t => (t.statut || "en-cours") === st).map(t => barre(t, false))
+  }));
+  if (o.archives) groupes.push({ k:"archivee", label:"Archivées", c:PCOUL.archivee,
+    items:(o.filtres ? archivesFiltrees() : archived()).map(t => barre(t, true)) });
+  groupes = groupes.filter(g => g.items.length);
+  groupes.forEach(g => g.items.sort((a, b) => (a.ech || a.fin || "9999").localeCompare(b.ech || b.fin || "9999") || a.deb.localeCompare(b.deb)));
+  if (!o.grouper) {
+    const tout = groupes.flatMap(g => g.items);
+    tout.sort((a, b) => (a.ech || a.fin).localeCompare(b.ech || b.fin) || a.deb.localeCompare(b.deb));
+    groupes = tout.length ? [{ k:"", label:"", items:tout }] : [];
+  }
+
+  /* Période */
+  const d = dateDe(today);
+  let min, max;
+  if (o.periode === "auto") {
+    min = ajoutJours(today, -14); max = ajoutJours(today, 45);
+    groupes.forEach(g => g.items.forEach(b => {
+      const fin = b.retard ? today : b.fin;
+      if (b.deb < min) min = b.deb;
+      if (fin > max) max = fin;
+    }));
+    if (ecartJours(min, today) > 400) min = ajoutJours(today, -400);
+    if (ecartJours(today, max) > 400) max = ajoutJours(today, 400);
+    const a = dateDe(min), z = dateDe(max);
+    min = isoLocal(new Date(a.getFullYear(), a.getMonth(), 1));
+    max = isoLocal(new Date(z.getFullYear(), z.getMonth() + 1, 0));
+  } else {
+    const n = { "4m":4, "6m":6, "12m":12 }[o.periode] || 6;
+    min = isoLocal(new Date(d.getFullYear(), d.getMonth() - 1, 1));
+    max = isoLocal(new Date(d.getFullYear(), d.getMonth() - 1 + n, 0));
+  }
+  /* On écarte ce qui tombe entièrement hors période */
+  let horsPeriode = 0;
+  groupes.forEach(g => {
+    const avant = g.items.length;
+    g.items = g.items.filter(b => !((b.retard ? today : b.fin) < min || b.deb > max));
+    horsPeriode += avant - g.items.length;
+  });
+  groupes = groupes.filter(g => g.items.length);
+  const nbT = groupes.reduce((n, g) => n + g.items.length, 0);
+
+  const LAB = 200, W = 1054 - LAB - 6;
+  const nbJ = ecartJours(min, max) + 1;
+  const PX = W / nbJ;
+  const x = iso => Math.max(0, Math.min(nbJ, ecartJours(min, iso))) * PX;
+  const px = v => v.toFixed(1) + "px";
+
+  /* Échelle : les mois, puis les semaines si la place le permet */
+  let mois = "", grille = "";
+  for (let m = dateDe(min); isoLocal(m) <= max; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    const a = isoLocal(m), b = isoLocal(new Date(m.getFullYear(), m.getMonth() + 1, 0));
+    const l = x(a), w = x(b) + PX - l;
+    const nom = (w > 88 ? MOIS[m.getMonth()] + " " + m.getFullYear() : MONTHS[m.getMonth()] + (m.getMonth() === 0 || w > 45 ? " " + String(m.getFullYear()).slice(2) : ""))
+      .replace(/^./, c => c.toUpperCase());
+    mois += `<span class="pf-mois${m.getMonth() % 2 ? " is-alt" : ""}" style="left:${px(l)};width:${px(w)}">${esc(nom)}</span>`;
+    if (l > 0) grille += `<i class="pf-l-mois" style="left:${px(l)}"></i>`;
+  }
+  let semaines = "";
+  if (PX * 7 >= 18) {
+    for (let i = 0; i < nbJ; i++) {
+      const iso = ajoutJours(min, i);
+      if (dateDe(iso).getDay() !== 1) continue;
+      const l = x(iso);
+      if (iso.slice(8) !== "01") grille += `<i class="pf-l-sem" style="left:${px(l)}"></i>`;
+      if (PX * 7 >= 22) semaines += `<span class="pf-sem" style="left:${px(l)}">${dateDe(iso).getDate()}</span>`;
+    }
+  }
+  const tx = today >= min && today <= max ? x(today) + PX / 2 : null;
+  if (tx != null) grille += `<i class="pf-l-auj" style="left:${px(tx)}"></i>`;
+
+  /* Lignes */
+  let lignes = "";
+  groupes.forEach(g => {
+    if (g.label) lignes += `<div class="pf-grp"><span class="pf-lab"><i style="background:${g.c}"></i>${esc(g.label)}<em>${g.items.length}</em></span></div>`;
+    g.items.forEach(b => {
+      const t = b.t;
+      const c = b.arch ? PCOUL.archivee : PCOUL[t.statut || "en-cours"];
+      const fonce = !b.arch && (t.statut === "bloquee" || t.statut === "deleguee");
+      const l = x(b.deb), fin = x(b.fin) + PX;
+      const coupeG = b.deb < min, coupeD = b.fin > max;
+      const sous = [t.collaboration, b.arch ? "clôturée le " + court(b.fin) : b.ech ? "échéance " + frDate(b.ech) : "sans échéance"].filter(Boolean).join(" · ");
+      let piste = `<span class="pf-bar${b.sansDate ? " is-sansdate" : ""}${coupeG ? " is-cut-l" : ""}${coupeD ? " is-cut-r" : ""}" style="left:${px(l)};width:${px(Math.max(PX, fin - l, 3))};--c:${c}"></span>`;
+      if (b.retard) piste += `<span class="pf-retard" style="left:${px(fin)};width:${px(Math.max(2, (tx != null ? tx + PX / 2 : W) - fin))}"></span>`;
+      if (b.ech && b.ech <= max) piste += `<span class="pf-ech${b.retard ? " is-late" : ""}" style="left:${px(x(b.ech) + PX / 2)}"></span>`;
+      const fx = b.retard && tx != null ? tx + PX / 2 : fin;
+      const dt = b.ech ? court(b.ech) : b.arch ? court(b.fin) : "";
+      if (dt && !coupeD) piste += fx > W - 34 ? `<span class="pf-dt is-in" style="right:${px(W - l + 3)}">${dt}</span>` : `<span class="pf-dt" style="left:${px(fx + 5)}">${dt}</span>`;
+      lignes += `<div class="pf-row${b.arch ? " is-arch" : ""}"><span class="pf-lab"><b>${esc(t.sujet || "Sans sujet")}</b><small>${esc(sous)}</small></span><span class="pf-track">${piste}</span></div>`;
+    });
+  });
+
+  const f = o.filtres ? filtresTexte() : [];
+  const nbLate = groupes.reduce((n, g) => n + g.items.filter(b => b.retard).length, 0);
+  const per = MOIS[dateDe(min).getMonth()] + " " + dateDe(min).getFullYear() + " → " + MOIS[dateDe(max).getMonth()] + " " + dateDe(max).getFullYear();
+
+  area.innerHTML = `<div class="pd">` +
+    P.head("Frise chronologique", esc(per) + " · " + P.s(nbT, "tâche") +
+      (nbLate ? ` · <b class="pd-late">${nbLate} en retard</b>` : "") +
+      (horsPeriode ? ` · ${horsPeriode} hors période` : "") +
+      (f.length ? " · filtres : " + esc(f.join(", ")) : "")) +
+    (nbT ? `<div class="pf" style="--lab:${LAB}px;--w:${W}px">
+      <div class="pf-head"><span class="pf-lab pf-corner">Tâche</span><span class="pf-axis"><span class="pf-r-mois">${mois}</span>${
+        semaines || tx != null ? `<span class="pf-r-sem">${semaines}${tx != null ? `<b class="pf-auj" style="left:${px(tx)}">Aujourd'hui</b>` : ""}</span>` : ""}</span></div>
+      <div class="pf-body"><div class="pf-grille">${grille}</div>${lignes}</div>
+    </div>` : `<p class="pd-muted">Aucune tâche sur cette période.</p>`) +
+    `<div class="pd-leg pf-leg">${(o.grouper ? [] : STATUT_ORDER).map(k => `<span><i style="background:${PCOUL[k]}"></i>${esc(STATUTS[k].label)}</span>`).join("")}${
+      !o.grouper && o.archives ? `<span><i style="background:${PCOUL.archivee}"></i>Archivée</span>` : ""}` +
+      `<span><i class="pf-k-bar"></i>De la création à l'échéance</span><span><i class="pf-k-ech"></i>Échéance</span>` +
+      `<span><i class="pf-k-retard"></i>Retard</span><span><i class="pf-k-sans"></i>Sans échéance (jusqu'à aujourd'hui)</span>` +
+      `<span><i class="pf-k-auj"></i>Aujourd'hui</span></div>` +
+    P.foot("Frise chronologique · " + per) + `</div>`;
+  fitToPage(area);
+}
+
+function fitToPage(area, opts) {
+  const o = opts || {};
+  const portrait = !!o.portrait;
+  /* Orientation de la page : une règle @page ajoutée en dernier l'emporte. */
+  let st = document.getElementById("print-page");
+  if (!st) { st = document.createElement("style"); st.id = "print-page"; document.head.appendChild(st); }
+  st.textContent = portrait ? "@page{size:A4 portrait;margin:10mm}" : "@page{size:A4 landscape;margin:9mm}";
+  if (o.fit === false) { document.documentElement.style.setProperty("--print-scale", "1"); return; }
+  const PAGE_W = portrait ? 718 : 1054, PAGE_H = portrait ? 1046 : 726;   // A4 moins les marges, en px @96dpi
   area.style.cssText = "display:block;position:absolute;left:-99999px;top:0;width:" + PAGE_W + "px";
   const h = area.scrollHeight;
   area.style.cssText = "";
-  const scale = Math.max(0.45, Math.min(1, PAGE_H / (h || 1)));
+  const scale = Math.max(0.45, Math.min(1, (PAGE_H * 0.97) / (h || 1)));   // petite marge de sécurité
   document.documentElement.style.setProperty("--print-scale", scale.toFixed(3));
 }
 
-function doPrint(mode) {
-  buildPrint(mode);
-  setTimeout(() => window.print(), 60);
+/* ── Fiche d'une tâche, pour un point ou une réunion (A4 portrait) ── */
+function buildPrintFiche(t, opts) {
+  const o = { reunion:true, journal:true, pj:true, ...(opts || {}) };
+  const area = $("#print-area");
+  if (!t) { area.innerHTML = ""; return; }
+  const sec = (titre, contenu, cls) => contenu ? `<section class="pd-sec ${cls || ""}"><h3>${esc(titre)}</h3>${contenu}</section>` : "";
+  const para = v => (v || "").trim() ? `<p>${esc(v)}</p>` : "";
+  const journal = (t.comments || []).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  const liens = t.liens || [], caps = t.captures || [];
+
+  let html = `<div class="pd">` +
+    P.head(t.sujet || "Sans sujet", "Fiche tâche" + (t.archived ? " · archivée le " + esc(frDate(String(t.archivedAt).slice(0, 10))) : "")) +
+    `<div class="pd-meta6">
+      <div><span>${esc(labelOf("statut"))}</span><b>${P.statut(t)}</b></div>
+      <div><span>${esc(labelOf("collaboration"))}</span><b>${esc(t.collaboration || "—")}</b></div>
+      <div><span>Créée le</span><b>${esc(frDate(t.date) || "—")}</b></div>
+      <div><span>${esc(labelOf("echeance"))}</span><b>${t.echeance ? esc(frDate(t.echeance)) + " " + (t.archived ? "" : P.rel(t.echeance)) : "—"}</b></div>
+      <div><span>${esc(labelOf("score"))}</span><b>${P.etoiles(t.score) || "—"}</b></div>
+      <div><span>Tags</span><b>${P.tags(t) || "—"}</b></div>
+    </div>`;
+  html += sec(labelOf("objectif"), para(t.objectif));
+  html += sec(labelOf("action"), para(t.action));
+  html += sec(labelOf("commentaire"), para(t.commentaire));
+  if (o.journal) html += sec("Journal de bord", journal.length
+    ? journal.map(c => `<p class="pd-jl"><b>${esc(frDate(c.at.slice(0, 10)))}</b> ${esc(c.texte)}</p>`).join("")
+    : `<p class="pd-muted">Aucune entrée pour l'instant.</p>`);
+  if (t.archived || (t.rex || "").trim()) {
+    html += sec(labelOf("rex"), (t.rex || "").trim() ? `<div class="pd-rexbox">${esc(t.rex.trim())}</div>` : `<div class="pd-rexvide"><b>REX à rédiger</b>${P.lignes(3)}</div>`);
+  }
+  if (o.pj && (liens.length || caps.length)) {
+    html += `<div class="pd-two">` +
+      (liens.length ? sec(`Liens · ${liens.length}`, liens.map(l => `<div class="pd-lien"><b>${esc(l.titre)}</b><span>${esc(l.url)}</span></div>`).join("")) : "<div></div>") +
+      (caps.length ? sec(`Captures d'écran · ${caps.length}`, `<div class="pd-shots">${caps.slice(0, 4).map(c =>
+        `<figure><img data-cap="${esc(c.id)}" alt="${esc(c.nom)}"><figcaption>${esc(c.nom)}</figcaption></figure>`).join("")}</div>` +
+        (caps.length > 4 ? `<p class="pd-muted">+ ${caps.length - 4} autre(s) dans l'application</p>` : "")) : "") +
+      `</div>`;
+  }
+  if (o.reunion) {
+    html += `<section class="pd-meeting">
+      <h3>Point du ____ / ____ / ________ <span>avec : ______________________________</span></h3>
+      <div>
+        <div class="pd-l">Décisions</div>${P.lignes(3)}
+        <div class="pd-l">Suite à donner</div>
+        <table class="pd-table pd-todo"><thead><tr><th style="width:18pt"></th><th>Quoi</th><th style="width:120pt">Qui</th><th style="width:80pt">Pour quand</th></tr></thead>
+        <tbody>${'<tr><td class="pd-ck"><span class="pd-box"></span></td><td></td><td></td><td></td></tr>'.repeat(3)}</tbody></table>
+        <div class="pd-l">Nouveau statut</div>
+        <div class="pd-st">${STATUT_ORDER.map(k => `<span><span class="pd-box"></span><i style="background:${PCOUL[k]}"></i>${esc(STATUTS[k].label)}</span>`).join("")}<span><span class="pd-box"></span><i style="background:${PCOUL.archivee}"></i>Terminée → REX</span></div>
+      </div>
+    </section>`;
+  }
+  html += P.foot("Fiche tâche · " + (t.sujet || "")) + `</div>`;
+  area.innerHTML = html;
+  fitToPage(area, { portrait:true });
+
+  /* Vignettes des captures : lues dans IndexedDB (ou sur R2), puis nouvelle mise à l'échelle */
+  const imgs = $$("img[data-cap]", area);
+  if (!imgs.length || !PJ()) return Promise.resolve();
+  return Promise.all(imgs.map(img => {
+    const meta = caps.find(c => c.id === img.dataset.cap);
+    return PJ().piecesJointes.obtenirCapture(meta, t.id).then(enr => {
+      if (!enr) { img.replaceWith(el("p", { class:"pd-muted" }, "Image absente de cet appareil")); return; }
+      return new Promise(ok => { img.onload = img.onerror = ok; img.src = URL.createObjectURL(enr.vignette || enr.blob); });
+    }).catch(() => {});
+  })).then(() => fitToPage(area, { portrait:true }));
+}
+
+function doPrint(mode, opts) {
+  /* buildPrint peut rendre une promesse (images à charger) : on l'attend. */
+  Promise.resolve(buildPrint(mode, opts)).catch(() => {}).then(() => setTimeout(() => window.print(), 60));
 }
 
 /* ============================================================
@@ -1327,7 +1768,7 @@ function checkReminders() {
     ? `« ${first.sujet || "Tâche"} » est ${when}.`
     : `${due.length} tâches arrivent à échéance, dont « ${first.sujet || "Tâche"} ».`;
 
-  toast(msg, "warn", "Voir", () => { setView("taches"); $("#f-echeance").value = "7"; filters.ech = "7"; renderTable(); });
+  toast(msg, "warn", "Voir", () => { setView("taches"); $("#filtre-echeance").value = "7"; filters.ech = "7"; renderView(); refreshCounters(); });
 
   if ("Notification" in window && Notification.permission === "granted" && !data.sync.pushEndpoint) {
     try {
@@ -1373,6 +1814,8 @@ function openCfg() {
     ul.appendChild(li);
   });
   renderSyncBlock();
+  majEtatCaptures();
+  majInfoExportImages();
   updatePushState();
   $("#cfg-intro").checked = data.settings.intro !== false;
   $("#cfg-introson").checked = data.settings.introSon !== false;
@@ -1380,6 +1823,7 @@ function openCfg() {
   $("#cfg-lead").value = String(data.settings.lead);
   $("#cfg-sound").checked = data.settings.sound;
   $("#cfg-dense").checked = data.settings.dense;
+  $("#cfg-theme").value = data.settings.theme || "auto";
   updateNotifState();
   const bytes = new Blob([JSON.stringify(data)]).size;
   $("#storage-state").textContent = `${live().length} tâche(s) · ${(bytes / 1024).toFixed(1)} Ko dans ce navigateur.`;
@@ -1411,13 +1855,34 @@ function updateNotifState() {
 
 /* Export / import */
 function exportJSON() {
-  download(`pic-majin-${todayISO()}.json`, JSON.stringify(data, null, 2), "application/json");
-  toast("Sauvegarde exportée.", "ok");
+  const avecImages = PJ() && $("#cfg-export-images") && $("#cfg-export-images").checked;
+  if (!avecImages) {
+    download(`pic-majin-${todayISO()}.json`, JSON.stringify(data, null, 2), "application/json");
+    toast("Sauvegarde exportée.", "ok");
+    return;
+  }
+  /* Même format qu'avant, avec un champ « images » en plus : les anciennes
+     versions de TAF l'ignorent, la nouvelle restaure les captures. */
+  toast("Préparation de la sauvegarde avec les images…", "ok");
+  PJ().sauvegarde.collecterImages(data.tasks.filter(t => !t.deleted)).then(r => {
+    download(`pic-majin-${todayISO()}.json`, JSON.stringify({ ...data, images:r.images }), "application/json");
+    toast(`Sauvegarde exportée avec ${r.nombre} image(s)` +
+      (r.manquantes ? ` · ${r.manquantes} introuvable(s) sur cet appareil` : "") + ".", r.manquantes ? "warn" : "ok");
+  }, () => toast("Lecture des images impossible : sauvegarde annulée.", "warn"));
 }
-function exportCSV() {
+function majInfoExportImages() {
+  const info = $("#export-images-info");
+  if (!info || !PJ()) return;
+  const e = PJ().sauvegarde.estimer({ taches: live() });
+  info.textContent = e.images
+    ? `${e.images} capture(s), environ ${PJ().images.formaterPoids(e.octets)} en plus`
+    : "aucune capture pour l'instant";
+}
+function exportCSV(opts) {
   const c = visCols();
   const head = ["Statut", ...c.map(x => x.label)];
-  const rows = live().map(t => [
+  const source = opts && opts.filtres ? filteredActives() : live();
+  const rows = source.map(t => [
     t.archived ? "Archivée" : "En cours",
     ...c.map(x => x.type === "date" ? frDate(t[x.key]) : (t[x.key] || ""))
   ]);
@@ -1481,6 +1946,13 @@ function importJSON(file) {
 
     migrateTasks();
     save(); queueSync(); renderAll();
+
+    /* Captures contenues dans la sauvegarde : on complète celles qui manquent ici. */
+    if (parsed.images && PJ()) {
+      PJ().sauvegarde.restaurerImages(parsed.images, data.tasks.filter(t => !t.deleted)).then(n => {
+        if (n) { toast(`${n} capture(s) restaurée(s).`, "ok"); renderAll(); }
+      });
+    }
 
     /* Compte rendu honnête : on distingue ce qui a été repris de ce
        qui n'était qu'une trace de suppression. */
@@ -1689,93 +2161,6 @@ function addNote(text) {
   return true;
 }
 
-/* ── Commandes reçues de MAJIN ───────────────────────────────────────────────
-   MAJIN délègue à TAF tout ce qui relève de la tâche : ce que l'assistant
-   dicte, et la reprise des anciennes vignettes « Notes » et « Rappels ». */
-function majinAddTask(fields) {
-  const sujet = String((fields && fields.sujet) || "").trim();
-  if (!sujet) return false;
-  const now = new Date().toISOString();
-  const t = { id:uid(), date:todayISO(), sujet, collaboration:"", objectif:"",
-              echeance:"", action:"", commentaire:"", rex:"",
-              archived:false, deleted:false,
-              ...taskDefaults(),
-              createdAt:now, updatedAt:now };
-  /* Une échéance n'est retenue que si elle est bien au format ISO : une date
-     mal formée passerait les filtres et polluerait le tableau de bord. */
-  const e = String((fields && fields.echeance) || "").trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(e)) t.echeance = e;
-  if (fields && fields.collaboration) t.collaboration = String(fields.collaboration).trim();
-  data.tasks.unshift(t);
-  save(); queueSync(); renderAll();
-  return true;
-}
-
-/* Reprise des anciennes données MAJIN, une seule fois. Les identifiants
-   d'origine sont conservés en marqueur pour qu'un second passage — import
-   rejoué, synchro croisée — ne crée pas de doublons. */
-function majinImportLegacy(payload) {
-  const seen = new Set(data.tasks.map(t => t.legacyId).filter(Boolean));
-  const now = new Date().toISOString();
-  let notesAdded = 0, tasksAdded = 0;
-
-  (payload && payload.notes || []).forEach(n => {
-    const key = "note:" + (n.id || n.text);
-    if (!n || !n.text || seen.has(key)) return;
-    data.tasks.unshift({ id:"n" + uid(), kind:"note", texte:String(n.text),
-                         legacyId:key, createdAt:now, updatedAt:now });
-    seen.add(key); notesAdded++;
-  });
-
-  (payload && payload.reminders || []).forEach(r => {
-    const key = "rem:" + (r.id || r.title);
-    if (!r || !r.title || seen.has(key)) return;
-    const t = { id:uid(), date:todayISO(), sujet:String(r.title), collaboration:"",
-                objectif:"", echeance:"", action:"", commentaire:"", rex:"",
-                archived:false, deleted:false, legacyId:key,
-                ...taskDefaults(), createdAt:now, updatedAt:now };
-    if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || ""))) t.echeance = r.date;
-    if (r.type === "birthday") t.commentaire = "Anniversaire — se répétait chaque année dans MAJIN.";
-    data.tasks.unshift(t);
-    seen.add(key); tasksAdded++;
-  });
-
-  if (notesAdded || tasksAdded) { save(); queueSync(); renderAll(); }
-  return { notesAdded, tasksAdded };
-}
-
-if (EMBED) {
-  window.addEventListener("message", (e) => {
-    if (e.origin !== HOST_ORIGIN) return;
-    const d = e.data || {};
-    /* MAJIN pinge l'iframe après avoir posé son listener : TAF répond
-       immédiatement avec son état courant, sans attendre le prochain
-       refreshCounters(). Élimine la race condition de démarrage. */
-    if (d.type === "majin:ping") {
-      const a = actives();
-      const late = a.filter(t => { const dd = daysUntil(t.echeance); return dd !== null && dd < 0; }).length;
-      hostPost({ type: "taf:stats", count: a.length, late });
-      return;
-    }
-    if (d.type === "majin:add-task") {
-      const ok = majinAddTask(d);
-      hostPost({ type:"taf:ack", of:"add-task", ok, ref:d.ref });
-      if (ok) toast("Tâche ajoutée depuis MAJIN.", "ok");
-    }
-    if (d.type === "majin:add-note") {
-      const ok = addNote(d.texte);
-      hostPost({ type:"taf:ack", of:"add-note", ok, ref:d.ref });
-    }
-    if (d.type === "majin:import-legacy") {
-      const r = majinImportLegacy(d);
-      hostPost({ type:"taf:ack", of:"import-legacy", ok:true, ref:d.ref, ...r });
-      if (r.notesAdded || r.tasksAdded) {
-        toast("Reprise MAJIN : " + r.tasksAdded + " tâche(s), " + r.notesAdded + " note(s).", "ok");
-      }
-    }
-  });
-}
-
 function deleteNote(id) {
   const n = data.tasks.find(t => t.id === id);
   if (!n) return;
@@ -1868,37 +2253,6 @@ function editNote(id) {
 
 /* ── Panneau détail v2 : statut, tags, score, récurrence, liens, fil ── */
 function buildSheetExtra(t, body) {
-  // Tags
-  const tagWrap = el("div", { class:"form-field" });
-  tagWrap.appendChild(el("label", {}, "Tags (séparés par une virgule)"));
-  const tagIn = el("input", { type:"text", id:"s-tags",
-    placeholder:"formation, déploiement, outillage…",
-    value:(t.tags || []).join(", ") });
-  tagIn.addEventListener("change", () => {
-    t.tags = tagIn.value.split(",").map(s => s.trim()).filter(Boolean);
-    touch(t); save(); queueSync(); renderTable(); refreshTagSelects();
-  });
-  tagWrap.appendChild(tagIn); body.appendChild(tagWrap);
-
-  // Score
-  const scWrap = el("div", { class:"form-field" });
-  scWrap.appendChild(el("label", {}, "Difficulté perçue (1-5 étoiles)"));
-  const scRow = el("div", { class:"score-row" });
-  const scoreNote = el("span", { class:"score-note" }, t.score ? t.score + " / 5" : "Non noté");
-  for (let i = 1; i <= 5; i++) {
-    const btn = el("button", { class:"star-btn" + (i <= (t.score || 0) ? " is-on" : ""),
-      "data-v":i, "aria-label":"Note " + i + " sur 5" }, "★");
-    btn.addEventListener("click", () => {
-      t.score = t.score === i ? null : i;
-      touch(t); save(); queueSync(); renderTable();
-      $$(".star-btn", scRow).forEach((b, j) => b.classList.toggle("is-on", j < (t.score || 0)));
-      scoreNote.textContent = t.score ? t.score + " / 5" : "Non noté";
-    });
-    scRow.appendChild(btn);
-  }
-  scRow.appendChild(scoreNote);
-  scWrap.appendChild(scRow); body.appendChild(scWrap);
-
   // Récurrence
   const recWrap = el("div", { class:"form-field" });
   recWrap.appendChild(el("label", {}, "Récurrence après archivage"));
@@ -2001,7 +2355,7 @@ function refreshTagSelects() {
     if (!sel) return;
     const cur = sel.value;
     sel.innerHTML = "";
-    sel.appendChild(el("option", { value:"" }, "Tous les tags"));
+    sel.appendChild(el("option", { value:"" }, "Tag"));
     allTags.forEach(tg => {
       const o = el("option", { value:tg }, tg);
       if (tg === cur) o.selected = true;
@@ -2012,69 +2366,6 @@ function refreshTagSelects() {
 
 
 
-/* ============================================================
-   Vue Kanban — colonnes par statut
-   ============================================================ */
-function renderKanban() {
-  const board = $("#kanban-board");
-  if (!board) return;
-  board.innerHTML = "";
-  const list = filteredActives();
-  const cols = [
-    { key:"en-cours",   label:"En cours" },
-    { key:"en-attente", label:"En attente" },
-    { key:"bloquee",    label:"Bloquée" },
-    { key:"deleguee",   label:"Déléguée" }
-  ];
-  cols.forEach(col => {
-    const items = list.filter(t => (t.statut || "en-cours") === col.key);
-    const colEl = el("div", { class:"kb-col", "data-st":col.key });
-    const hd = el("div", { class:"kb-head" });
-    hd.appendChild(el("span", { class:"kb-title" }, col.label));
-    hd.appendChild(el("span", { class:"kb-n" }, items.length));
-    colEl.appendChild(hd);
-    const drop = el("div", { class:"kb-drop" });
-    items.forEach(t => {
-      const card = el("article", { class:"kb-card", "data-id":t.id,
-        draggable:"true", tabindex:"0" });
-      card.appendChild(el("p", { class:"kb-sujet" }, t.sujet || "—"));
-      if (t.collaboration) card.appendChild(el("span", { class:"chip chip-collab" }, t.collaboration));
-      if (t.echeance) {
-        const d = daysUntil(t.echeance);
-        const cls = d < 0 ? "chip-late" : d === 0 ? "chip-today" : "chip-date";
-        card.appendChild(el("span", { class:"chip " + cls }, frDate(t.echeance)));
-      }
-      if ((t.tags||[]).length) {
-        const tr = el("div", { class:"tag-row" });
-        t.tags.forEach(tg => tr.appendChild(el("span", { class:"tag-chip" }, tg)));
-        card.appendChild(tr);
-      }
-      if (t.score) card.appendChild(el("span", { class:"kb-score" }, "★".repeat(t.score)));
-      // drag
-      card.addEventListener("dragstart", e => {
-        e.dataTransfer.setData("text/plain", t.id);
-        card.classList.add("is-dragging");
-      });
-      card.addEventListener("dragend", () => card.classList.remove("is-dragging"));
-      card.addEventListener("click", () => openSheet(t.id));
-      drop.appendChild(card);
-    });
-    // drop target
-    drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("kb-over"); });
-    drop.addEventListener("dragleave", () => drop.classList.remove("kb-over"));
-    drop.addEventListener("drop", e => {
-      e.preventDefault(); drop.classList.remove("kb-over");
-      const id = e.dataTransfer.getData("text/plain");
-      const task = data.tasks.find(x => x.id === id);
-      if (task && task.statut !== col.key) {
-        task.statut = col.key; touch(task); save(); queueSync();
-        renderView(); renderBoard();
-      }
-    });
-    colEl.appendChild(drop);
-    board.appendChild(colEl);
-  });
-}
 
 
 /* ============================================================
@@ -2088,7 +2379,7 @@ function openSharePanel() {
   if (!pnl) return;
   pnl.innerHTML = "";
   if (existing) {
-    const url = location.origin + "/?share=" + existing;
+    const url = new URL("./", location.href).href.split(/[?#]/)[0] + "?share=" + existing;
     pnl.appendChild(el("p", { class:"cfg-note" },
       "Partagez ce lien en lecture seule. Tous ceux qui l'ont peuvent voir vos tâches en cours, sans pouvoir les modifier."));
     const row = el("div", { class:"sound-pick" });
@@ -2115,7 +2406,7 @@ function openSharePanel() {
       save(); queueSync();
       if (data.sync.enabled) {
         try {
-          await apiFetch("/sync", {
+          await fetch("/api/sync", {
             method:"POST", headers:{ "Content-Type":"application/json" },
             body: JSON.stringify({ space:data.sync.space, tasks:data.tasks,
               meta:{ columns:data.columns, settings:{}, updatedAt:data.metaUpdatedAt },
@@ -2144,7 +2435,7 @@ async function loadSharedView(token) {
   const msg = el("div", { class:"share-loading" }, "Chargement de la vue partagée…");
   document.body.innerHTML = ""; document.body.appendChild(msg);
   try {
-    const r = await apiFetch("/share/" + token);
+    const r = await fetch("/api/share/" + token);
     if (!r.ok) throw new Error("Lien invalide ou expiré.");
     const d = await r.json();
     renderReadOnly(d.tasks || [], d.columns || []);
@@ -2155,16 +2446,14 @@ async function loadSharedView(token) {
 
 function renderReadOnly(tasks, cols) {
   document.body.innerHTML = `
-    <div class="app-head">
-      <div class="head-left">
-        <div class="logo-square"><span>TAF</span></div>
-        <div class="head-titles">
-          <h1>Travail à Faire</h1>
-          <p class="head-sub" style="color:var(--o-yellow)">Vue en lecture seule</p>
-        </div>
+    <header class="app-head"><div class="app-head-in">
+      <div class="logo-square"><span>TAF</span></div>
+      <div class="head-titles">
+        <h1>Travail à Faire</h1>
+        <p class="head-sub" style="color:var(--o-yellow)">Vue en lecture seule</p>
       </div>
-      <div class="head-right"><div class="majin-block">by Majin</div></div>
-    </div>
+      <div class="majin-block">by Majin</div>
+    </div></header>
     <main class="app-main" id="share-main"></main>`;
   const main = document.getElementById("share-main");
   const actives = tasks.filter(t => !t.deleted && !t.archived);
@@ -2179,7 +2468,7 @@ function renderReadOnly(tasks, cols) {
   actives.forEach(t => {
     const row = el("tr");
     const st = STATUTS[t.statut||"en-cours"]||STATUTS["en-cours"];
-    const td0 = el("td", {}); td0.appendChild(el("span",{class:"chip",style:`background:${st.color};color:#fff`},st.label));
+    const td0 = el("td", {}); td0.appendChild(el("span",{class:"statut-badge badge-" + (t.statut||"en-cours")},st.label));
     row.appendChild(td0);
     (cols.length ? cols : []).filter(c => c.visible).forEach(c => {
       const v = c.type==="date" ? frDate(t[c.key]) : (t[c.key]||"—");
@@ -2213,22 +2502,16 @@ function setSyncState(state, detail) {
     offline:"Hors ligne — sauvegarde locale",
     error:"Échec de la synchronisation"
   };
-  dot.className = "sync-dot is-" + state;
+  dot.className = "sync-status is-" + state;
+  const court = { off:"Sur cet appareil", ok:"Synchronisé", running:"Synchronisation…",
+                  pending:"En attente", offline:"Hors ligne", error:"Échec de synchro" };
+  const txt = $("#sync-txt");
+  if (txt) txt.textContent = court[state] || state;
   const when = data.sync.lastAt ? " · dernier échange à " + new Date(data.sync.lastAt).toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" }) : "";
   dot.title = (labels[state] || state) + (detail ? " — " + detail : "") + when +
               (data.sync.enabled ? " · cliquer pour synchroniser" : " · cliquer pour l'activer");
   const line = $("#sync-state");
-  if (line) {
-    line.textContent = (labels[state] || state) + (detail ? " — " + detail : "") + when +
-                       (state === "ok" ? " · via " + API : "");
-  }
-  /* Le diagnostic de résolution s'affiche sous les boutons : c'est la seule
-     information qui permette de corriger un déploiement incomplet. */
-  const diag = $("#sync-diag");
-  if (diag) {
-    diag.textContent = apiDiag || "";
-    diag.hidden = !apiDiag;
-  }
+  if (line) line.textContent = (labels[state] || state) + (detail ? " — " + detail : "") + when;
 }
 
 function queueSync() {
@@ -2249,7 +2532,7 @@ async function syncNow(silent) {
   syncing = true;
   setSyncState("running");
   try {
-    const res = await apiFetch("/sync", {
+    const res = await fetch(API + "/sync", {
       method:"POST",
       headers:{ "Content-Type":"application/json" },
       body: JSON.stringify({
@@ -2271,9 +2554,7 @@ async function syncNow(silent) {
     else if (!silent) toast("Tout est déjà synchronisé.", "ok");
   } catch (e) {
     setSyncState(navigator.onLine ? "error" : "offline", String(e.message || e));
-    /* Une panne de backend doit se voir même quand la synchro tourne en tâche
-       de fond : sinon l'écran affiche « en attente » indéfiniment. */
-    if (!silent || e.diag) toast("Synchronisation impossible : " + (e.message || e), "warn");
+    if (!silent) toast("Synchronisation impossible : " + (e.message || e), "warn");
   } finally {
     syncing = false;
   }
@@ -2310,6 +2591,42 @@ function mergeRemote(payload) {
   return changed;
 }
 
+/* Les captures utilisent le même code d'espace que la synchro D1.
+   Elles ne partent vers R2 que si le projet a la liaison TAF_CAPTURES
+   (vérifié via /api/ping) ; sinon elles restent sur l'appareil. */
+async function configurerCaptures() {
+  if (!PJ() || !PJ().capturesSync) return;
+  const s = PJ().capturesSync;
+  if (!data.sync.enabled || !data.sync.space) {
+    s.configurer({ espace:"" });
+    majEtatCaptures();
+    return;
+  }
+  let r2 = data.sync.r2 === true;          // hors ligne : dernier état connu
+  try {
+    const r = await fetch(API + "/ping", { cache:"no-store" });
+    if (r.ok) { r2 = !!(await r.json()).r2; }
+  } catch (e) { /* hors ligne */ }
+  if (data.sync.r2 !== r2) { data.sync.r2 = r2; save(); }
+  s.configurer({ url: API + "/captures", espace: r2 ? data.sync.space : "" });
+  majEtatCaptures();
+  if (r2) s.toutSynchroniser(live(), t => { touch(t); save(); queueSync(); }).then(majEtatCaptures);
+}
+function majEtatCaptures() {
+  const line = $("#captures-state");
+  if (!line || !PJ() || !PJ().capturesSync) return;
+  const s = PJ().capturesSync;
+  if (!data.sync.enabled) { line.textContent = ""; return; }
+  if (!s.estActif()) {
+    line.textContent = "Captures d'écran : sur cet appareil uniquement (aucun bucket R2 relié au projet, voir docs/CLOUDFLARE-R2.md).";
+    return;
+  }
+  const attente = s.enAttente(live());
+  line.textContent = attente
+    ? `Captures d'écran : ${attente} en attente d'envoi vers R2.`
+    : "Captures d'écran : disponibles sur tous vos appareils (Cloudflare R2).";
+}
+
 async function enableSync(passphrase) {
   const code = String(passphrase || "").trim();
   if (code.length < 8) { toast("Le code d'espace doit faire au moins 8 caractères.", "warn"); return false; }
@@ -2319,6 +2636,7 @@ async function enableSync(passphrase) {
   save();
   await writeSpaceForWorker();
   await syncNow(false);
+  configurerCaptures();
   return true;
 }
 
@@ -2327,6 +2645,7 @@ function disableSync() {
   data.sync.space = "";
   data.sync.lastAt = null;
   save();
+  configurerCaptures();
   setSyncState("off");
   toast("Synchronisation désactivée. Les données restent sur cet appareil.", "ok");
 }
@@ -2361,14 +2680,14 @@ async function enablePush() {
 
   try {
     const reg = await navigator.serviceWorker.ready;
-    const { publicKey } = await (await apiFetch("/push/vapid")).json();
+    const { publicKey } = await (await fetch(API + "/push/vapid")).json();
     if (!publicKey) throw new Error("clé serveur absente");
 
     const sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: b64ToBytes(publicKey)
     });
-    const res = await apiFetch("/push/subscribe", {
+    const res = await fetch(API + "/push/subscribe", {
       method:"POST", headers:{ "Content-Type":"application/json" },
       body: JSON.stringify({ space:data.sync.space, subscription:sub.toJSON() })
     });
@@ -2389,7 +2708,7 @@ async function disablePush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
-      await apiFetch("/push/unsubscribe", {
+      await fetch(API + "/push/unsubscribe", {
         method:"POST", headers:{ "Content-Type":"application/json" },
         body: JSON.stringify({ endpoint: sub.endpoint })
       }).catch(() => {});
@@ -2522,6 +2841,11 @@ function renderSynth() {
         if (t.objectif) it.appendChild(el("p", { class:"synth-obj" }, labelOf("objectif") + " : " + t.objectif));
         it.appendChild(el("p", { class:"synth-rex" },
           (t.rex || "").trim() || "REX non rédigé."));
+        if (PJ() && PJ().rexCaptures.aDesCapturesRex(t)) {
+          const slot = el("div", { class:"rex-captures" });
+          it.appendChild(slot);
+          PJ().rexCaptures.affichage(t).then(b => slot.appendChild(b));
+        }
         sec.appendChild(it);
       });
       box.appendChild(sec);
@@ -2531,6 +2855,1007 @@ function renderSynth() {
 /* ============================================================
    Navigation & événements
    ============================================================ */
+/* ============================================================
+   Exporter et imprimer — une seule fenêtre pour tous les documents
+   ============================================================ */
+const EXPORT_DOCS = [
+  { k:"liste", title:"Liste des tâches", desc:"Le tableau, groupé par statut", fmts:["pdf", "csv"], land:true,
+    ico:'<rect x="3" y="4" width="18" height="16"/><path d="M3 9h18M7 13h10M7 16.5h7"/>' },
+  { k:"cal",   title:"Calendrier du mois", desc:"Les échéances d'un mois, à afficher ou à emporter", fmts:["pdf"], land:true,
+    ico:'<rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17.5h3"/>' },
+  { k:"frise", title:"Frise chronologique", desc:"Le planning des tâches, de la création à l'échéance", fmts:["pdf"], land:true,
+    ico:'<path d="M3 4v16"/><rect x="5" y="6" width="9" height="3"/><rect x="9" y="11" width="11" height="3"/><rect x="6" y="16" width="7" height="3"/>' },
+  { k:"bord",  title:"Tableau de bord", desc:"Chiffres clés, graphiques, échéances", fmts:["pdf"], land:true,
+    ico:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>' },
+  { k:"synth", title:"Synthèse REX", desc:"Les retours d'expérience d'une période", fmts:["pdf"], land:false,
+    ico:'<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 15.5h8M8 19h5"/>' },
+  { k:"fiche", title:"Fiche tâche", desc:"Une tâche, pour un point ou une réunion", fmts:["pdf"], land:false,
+    ico:'<rect x="5" y="3" width="14" height="18"/><path d="M8 7h8M8 10.5h8M8 14h4"/><rect x="8" y="16.5" width="2.5" height="2.5"/>' },
+  { k:"sauv",  title:"Sauvegarde complète", desc:"Tout TAF dans un seul fichier, images comprises", fmts:["json"], land:false,
+    ico:'<path d="M12 3v12M7 10l5 5 5-5M4 17v4h16v-4"/>' }
+];
+const exp = {
+  doc:"liste", fmt:"pdf", tache:null,
+  liste:{ filtres:true, grouper:true, notes:true, blancs:true, unePage:true },
+  cal:{ mois:null, filtres:true, archives:false, sansDate:true },
+  frise:{ periode:"auto", filtres:true, grouper:true, archives:false },
+  bord:{ prochaines:true, points:false },
+  synth:{ contexte:true, journal:true, vides:true, captures:true, unePage:true },
+  fiche:{ reunion:true, journal:true, pj:true },
+  sauv:{ actives:true, archives:true, images:true }
+};
+
+function openExport(doc, tacheId) {
+  if (doc) exp.doc = doc;
+  if (tacheId) exp.tache = tacheId;
+  if (doc === "cal") exp.cal.mois = calMois || todayISO().slice(0, 7);
+  renderExport();
+  $("#export-backdrop").hidden = false;
+  document.body.style.overflow = "hidden";
+  const on = $("#export-docs .doc.is-on");
+  if (on) on.focus();
+}
+function closeExport() {
+  $("#export-backdrop").hidden = true;
+  if ($("#sheet-backdrop").hidden && $("#cfg-backdrop").hidden && $("#synth-backdrop").hidden) document.body.style.overflow = "";
+}
+/* Document proposé selon l'endroit où l'on se trouve */
+function docParDefaut() {
+  if (!$("#sheet-backdrop").hidden && sheetId) return "fiche";
+  if (view === "bord") return "bord";
+  if (view === "archives") return "synth";
+  const v = data.settings.vue || "liste";
+  return v === "calendrier" ? "cal" : v === "frise" ? "frise" : "liste";
+}
+
+function renderExport() {
+  const cur = EXPORT_DOCS.find(d => d.k === exp.doc) || EXPORT_DOCS[0];
+  if (!cur.fmts.includes(exp.fmt)) exp.fmt = cur.fmts[0];
+  const svg = path => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+
+  /* Liste des documents */
+  const docs = $("#export-docs");
+  docs.innerHTML = "";
+  EXPORT_DOCS.forEach(d => {
+    const b = el("button", { type:"button", class:"doc" + (d.k === cur.k ? " is-on" : ""), "aria-pressed": String(d.k === cur.k) });
+    const ic = el("span", { class:"doc-ico" });
+    ic.innerHTML = svg(d.ico);
+    const t = el("span", { class:"doc-txt" });
+    t.append(el("span", { class:"dt" }, d.title), el("span", { class:"dd" }, d.desc));
+    b.append(ic, t);
+    b.addEventListener("click", () => {
+      exp.doc = d.k;
+      if (d.k === "cal" && !exp.cal.mois) exp.cal.mois = calMois || todayISO().slice(0, 7);
+      renderExport(); $("#export-docs .doc.is-on").focus();
+    });
+    docs.appendChild(b);
+  });
+
+  /* Format */
+  const box = $("#export-opts");
+  box.innerHTML = "";
+  const fmtWrap = el("div");
+  fmtWrap.appendChild(el("span", { class:"lbl" }, "Format"));
+  const FL = { pdf:"PDF", csv:"CSV (Excel)", json:"JSON" };
+  const formatPage = cur.land ? "A4 paysage" : "A4 portrait";
+  if (cur.fmts.length > 1) {
+    const grp = el("div", { class:"seg-group", role:"group", "aria-label":"Format" });
+    cur.fmts.forEach(f => {
+      const b = el("button", { type:"button", class:"seg", "aria-pressed": String(f === exp.fmt) }, FL[f] + (f === "pdf" ? " · " + formatPage : ""));
+      b.addEventListener("click", () => { exp.fmt = f; renderExport(); });
+      grp.appendChild(b);
+    });
+    fmtWrap.appendChild(grp);
+  } else {
+    fmtWrap.appendChild(el("span", { class:"fmt-chip" }, FL[exp.fmt] + (exp.fmt === "pdf" ? " · " + formatPage : "")));
+  }
+  const NOTES = {
+    pdf:"Couleurs de la charte Orange, imprimées telles quelles. Pour un fichier, choisissez « Enregistrer au format PDF » dans la fenêtre d'impression.",
+    csv:"Point-virgule, accents conservés : s'ouvre directement dans Excel.",
+    json:"Pour sauvegarder, changer d'appareil ou repartir de zéro sans rien perdre."
+  };
+  fmtWrap.appendChild(el("p", { class:"export-note" }, NOTES[exp.fmt]));
+  box.appendChild(fmtWrap);
+
+  /* Options */
+  const opts = el("div", { class:"export-optlist" });
+  const o = exp[cur.k];
+  const titre = t => opts.appendChild(el("span", { class:"lbl", style:"margin:0" }, t));
+  const chk = (key, label, small) => {
+    const l = el("label", { class:"opt" });
+    const c = el("input", { type:"checkbox" });
+    c.checked = !!o[key];
+    c.addEventListener("change", () => { o[key] = c.checked; majApercu(); });
+    const t = el("span", {}, label);
+    if (small) t.appendChild(el("small", {}, small));
+    l.append(c, t);
+    opts.appendChild(l);
+    return c;
+  };
+  const choix = (label, options, val, onChange) => {
+    const l = el("label", { class:"opt-sel" });
+    l.appendChild(el("span", { class:"lbl" }, label));
+    const sel = el("select", { class:"sel" });
+    options.forEach(op => { if (op.groupe) sel.appendChild(op.groupe); else { const e = el("option", { value:op[0] }, op[1]); if (op[0] === val) e.selected = true; sel.appendChild(e); } });
+    sel.addEventListener("change", () => { onChange(sel.value); majApercu(); });
+    l.appendChild(sel);
+    opts.appendChild(l);
+    return sel;
+  };
+  const f = filtresTexte();
+  const filtreInfo = n => `${n} · ${f.length ? f.join(", ") : "aucun filtre en cours"}`;
+
+  if (cur.k === "liste") {
+    titre("Contenu");
+    chk("filtres", "Appliquer les filtres actifs", filtreInfo(P.s(filteredActives().length, "ligne")));
+    if (exp.fmt === "pdf") {
+      chk("grouper", "Grouper par statut");
+      chk("notes", "Inclure les notes en attente");
+      chk("blancs", "Lignes vides pour compléter à la main", "Autant que la page le permet");
+      chk("unePage", "Tenir sur une seule page", "Le texte est réduit si besoin");
+    }
+  } else if (cur.k === "cal") {
+    const base = new Date();
+    const moisOpts = [];
+    for (let i = -3; i <= 9; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
+      moisOpts.push([isoLocal(d).slice(0, 7), MOIS[d.getMonth()].replace(/^./, c => c.toUpperCase()) + " " + d.getFullYear()]);
+    }
+    if (!moisOpts.some(m => m[0] === o.mois)) {
+      const [yy, mm] = o.mois.split("-").map(Number);
+      moisOpts.unshift([o.mois, MOIS[mm - 1].replace(/^./, c => c.toUpperCase()) + " " + yy]);
+    }
+    choix("Mois", moisOpts, o.mois, v => { o.mois = v; });
+    titre("Contenu");
+    chk("filtres", "Appliquer les filtres actifs", f.length ? f.join(", ") : "Aucun filtre en cours");
+    chk("sansDate", "Lister les tâches sans échéance", "Sous le calendrier, pour les planifier à la main");
+    chk("archives", "Inclure les tâches archivées", "Au jour de leur clôture, barrées");
+  } else if (cur.k === "frise") {
+    choix("Période", [["auto", "Toutes les tâches"], ["4m", "4 mois autour d'aujourd'hui"], ["6m", "6 mois à partir du mois dernier"], ["12m", "12 mois à partir du mois dernier"]],
+      o.periode, v => { o.periode = v; });
+    titre("Contenu");
+    chk("filtres", "Appliquer les filtres actifs", f.length ? f.join(", ") : "Aucun filtre en cours");
+    chk("grouper", "Grouper par statut");
+    chk("archives", "Inclure les tâches archivées", "De la création à la clôture, en vert");
+  } else if (cur.k === "bord") {
+    titre("Contenu");
+    chk("prochaines", "Liste des prochaines échéances");
+    chk("points", "Ajouter un encart « Points à remonter »", "Lignes vides pour un entretien ou une réunion");
+  } else if (cur.k === "synth") {
+    choix("Période", [["q-current", "Trimestre en cours"], ["q-prev", "Trimestre précédent"], ["year", "Année en cours"], ["all", "Depuis le début"]],
+      synthRange, v => { synthRange = v; });
+    titre("Contenu");
+    chk("contexte", "Rappeler la tâche entière", "Objectif, action et commentaire au-dessus du REX");
+    chk("journal", "Inclure le journal de bord");
+    chk("vides", "Signaler les REX non rédigés", "Avec des lignes pour les compléter");
+    if (PJ()) chk("captures", "Captures avant / après");
+    chk("unePage", "Tenir sur une seule page", "Décochez pour une synthèse longue, sur plusieurs pages");
+  } else if (cur.k === "fiche") {
+    const liste = actives().concat(archived());
+    if (!exp.tache || !liste.some(t => t.id === exp.tache)) exp.tache = liste.length ? liste[0].id : null;
+    const grpA = el("optgroup", { label:"En cours" }), grpR = el("optgroup", { label:"Archivées" });
+    liste.forEach(t => {
+      const op = el("option", { value:t.id }, t.sujet || "Sans sujet");
+      if (t.id === exp.tache) op.selected = true;
+      (t.archived ? grpR : grpA).appendChild(op);
+    });
+    choix("Tâche", [grpA.children.length ? { groupe:grpA } : null, grpR.children.length ? { groupe:grpR } : null].filter(Boolean), exp.tache, v => { exp.tache = v; });
+    titre("Contenu");
+    chk("reunion", "Zone de notes de réunion", "Décisions et suite à donner, à remplir à la main");
+    chk("journal", "Inclure le journal de bord");
+    if (PJ()) chk("pj", "Liens et captures d'écran", "Adresses complètes et vignettes");
+  } else if (cur.k === "sauv") {
+    titre("Contenu");
+    chk("actives", "Tâches actives et notes en attente");
+    chk("archives", "Archives et REX");
+    if (PJ()) {
+      const e = PJ().sauvegarde.estimer({ taches: live() });
+      chk("images", "Inclure les images", e.images ? `Captures d'écran · ${e.images} image(s), environ ${PJ().images.formaterPoids(e.octets)}` : "Aucune capture pour l'instant");
+    }
+    const rb = el("div", { class:"restore-box" });
+    rb.append(el("strong", {}, "Restaurer une sauvegarde"),
+      el("span", {}, "Les tâches déjà présentes sont conservées : seules les plus récentes ou les manquantes sont reprises."));
+    const btn = el("button", { type:"button", class:"ghost-btn", style:"height:40px;margin-top:6px;font-size:14px" }, "Choisir un fichier…");
+    btn.addEventListener("click", () => $("#file-import").click());
+    rb.appendChild(btn);
+    opts.appendChild(rb);
+  }
+  box.appendChild(opts);
+  majApercu();
+
+  function majApercu() {
+    const pv = $("#export-pv");
+    pv.className = "pv-page " + (cur.k === "sauv" ? "pv-file" : cur.land ? "pv-land" : "pv-port");
+    pv.innerHTML = apercuDoc(cur.k);
+    let info = "";
+    if (cur.k === "liste") {
+      const n = exp.liste.filtres ? filteredActives().length : actives().length;
+      info = exp.fmt === "csv" ? `Fichier .csv · ${P.s(exp.liste.filtres ? n : live().length, "ligne")}` : `A4 paysage · ${P.s(n, "ligne")}` + (exp.liste.unePage ? " · 1 page" : "");
+    } else if (cur.k === "cal") {
+      const [yy, mm] = exp.cal.mois.split("-").map(Number);
+      info = "A4 paysage · " + MOIS[mm - 1] + " " + yy + " · 1 page";
+    } else if (cur.k === "frise") {
+      const n = (exp.frise.filtres ? filteredActives() : actives()).length + (exp.frise.archives ? archived().length : 0);
+      info = `A4 paysage · ${P.s(n, "tâche")} · 1 page`;
+    } else if (cur.k === "bord") info = "A4 paysage · 1 page";
+    else if (cur.k === "synth") info = `A4 portrait · ${P.s(synthData(synthRange).list.length, "tâche close")}` + (exp.synth.unePage ? " · 1 page" : "");
+    else if (cur.k === "fiche") info = exp.tache ? "A4 portrait · 1 page" : "Aucune tâche à imprimer";
+    else info = "Fichier .json · à garder en lieu sûr";
+    $("#export-info").textContent = info;
+    const go = $("#export-go");
+    go.textContent = exp.fmt === "csv" ? "Télécharger le CSV" : exp.fmt === "json" ? "Télécharger la sauvegarde" : "Imprimer / PDF";
+    go.disabled = cur.k === "fiche" && !exp.tache;
+  }
+}
+
+/* Aperçu miniature, fidèle à la mise en page de chaque document */
+function apercuDoc(k) {
+  if (k === "sauv") return `<div class="pv-json"><b>{ }</b><span>JSON</span></div>`;
+  const tete = `<div class="pv-head"><i class="pv-logo"></i><span class="pv-tt"><b></b><em></em></span><i class="pv-majin"></i></div>`;
+  const ligne = (w, c) => `<div class="pv-row">${c ? `<i class="pv-ck"></i>` : ""}<span style="width:${w}%"></span></div>`;
+  let corps = "";
+  if (k === "liste") {
+    const o = exp.liste;
+    const list = o.filtres ? filteredActives() : actives();
+    const grp = STATUT_ORDER.map(st => ({ st, n: list.filter(t => (t.statut || "en-cours") === st).length })).filter(g => g.n);
+    let rows = 0;
+    const MAX = 11;
+    if (o.grouper) grp.forEach(g => {
+      if (rows >= MAX) return;
+      corps += `<div class="pv-grp"><i style="background:${PCOUL[g.st]}"></i><span></span></div>`;
+      for (let i = 0; i < Math.min(g.n, 4) && rows < MAX; i++, rows++) corps += ligne(55 + (i * 17) % 40, true);
+    });
+    else for (let i = 0; i < Math.min(list.length, MAX); i++, rows++) corps += ligne(55 + (i * 17) % 40, true);
+    if (o.blancs) for (let i = rows; i < MAX; i++) corps += `<div class="pv-row pv-blank"><i class="pv-ck"></i></div>`;
+    if (o.notes && notes().length) corps += `<div class="pv-notes"></div>`;
+  } else if (k === "cal") {
+    const [y, m] = exp.cal.mois.split("-").map(Number);
+    const dec = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    const nbJ = new Date(y, m, 0).getDate();
+    const sem = Math.ceil((dec + nbJ) / 7);
+    const deb = isoLocal(new Date(y, m - 1, 1 - dec));
+    const src = exp.cal.filtres ? filteredActives() : actives();
+    const parJour = {};
+    src.filter(t => t.echeance).forEach(t => (parJour[t.echeance] = parJour[t.echeance] || []).push(PCOUL[t.statut || "en-cours"]));
+    if (exp.cal.archives) archived().forEach(t => (parJour[String(t.archivedAt).slice(0, 10)] = parJour[String(t.archivedAt).slice(0, 10)] || []).push(PCOUL.archivee));
+    let g = `<div class="pv-cal">`;
+    for (let i = 0; i < sem * 7; i++) {
+      const iso = ajoutJours(deb, i);
+      const c = parJour[iso] || [];
+      g += `<span class="${i % 7 > 4 ? "is-we" : ""}${iso.slice(0, 7) !== exp.cal.mois ? " is-other" : ""}${iso === todayISO() ? " is-today" : ""}">${
+        c.slice(0, 3).map(col => `<i style="background:${col}"></i>`).join("")}</span>`;
+    }
+    corps = g + `</div>` + (exp.cal.sansDate ? `<div class="pv-row" style="margin-top:3px"><span style="width:60%"></span></div>` : "");
+  } else if (k === "frise") {
+    const src = (exp.frise.filtres ? filteredActives() : actives()).slice(0, 12);
+    let r = `<div class="pv-frise"><i class="pv-now"></i>`;
+    let groupe = "";
+    src.forEach((t, i) => {
+      const st = t.statut || "en-cours";
+      if (exp.frise.grouper && st !== groupe) { groupe = st; r += `<div class="pv-fgrp"><i style="background:${PCOUL[st]}"></i><span></span></div>`; }
+      const l = 4 + (i * 13) % 30, w = 18 + (i * 23) % 45;
+      r += `<div class="pv-frow"><span class="pv-flab"></span><span class="pv-ftrack"><i style="left:${l}%;width:${w}%;background:${t.echeance ? PCOUL[st] : "transparent"};${t.echeance ? "" : "box-shadow:inset 0 0 0 1px " + PCOUL[st]}"></i></span></div>`;
+    });
+    if (exp.frise.archives) r += `<div class="pv-frow"><span class="pv-flab"></span><span class="pv-ftrack"><i style="left:2%;width:30%;background:#50BE87"></i></span></div>`;
+    corps = r + `</div>`;
+  } else if (k === "bord") {
+    corps = `<div class="pv-kpis">${["", "is-late", "", "is-blocked", "", "is-rate"].map(c => `<i class="${c}"></i>`).join("")}</div>
+      <div class="pv-g3">
+        <div class="pv-panel"><div class="pv-vbars">${[30, 55, 40, 80, 70, 95].map(h => `<i style="height:${h}%"></i>`).join("")}</div></div>
+        <div class="pv-panel">${[70, 40, 90, 55].map(w => `<div class="pv-hbar"><i style="width:${w}%"></i></div>`).join("")}</div>
+        <div class="pv-panel">${[[60, 30], [45, 20], [30, 25], [25, 10]].map(([a, b]) => `<div class="pv-hbar"><i style="width:${a}%"></i><i class="is-done" style="width:${b}%"></i></div>`).join("")}</div>
+      </div>` +
+      (exp.bord.prochaines || exp.bord.points ? `<div class="pv-g2">${exp.bord.prochaines ? `<div class="pv-panel">${[70, 85, 60, 75].map(w => ligne(w, false)).join("")}</div>` : ""}${exp.bord.points ? `<div class="pv-panel pv-dots"></div>` : ""}</div>` : "");
+  } else if (k === "synth") {
+    const col = () => `<div class="pv-col"><div class="pv-ghead"></div>${ligne(80)}<div class="pv-rex"></div>${ligne(70)}<div class="pv-rex"></div>${exp.synth.vides ? `<div class="pv-rexvide"></div>` : ""}</div>`;
+    corps = `<div class="pv-kpis pv-k4">${"<i></i>".repeat(4)}</div><div class="pv-cols">${col()}${col()}</div>`;
+  } else if (k === "fiche") {
+    corps = `<div class="pv-meta">${"<i></i>".repeat(6)}</div>${[["90", true], ["75"], ["85"]].map(([w]) => `<div class="pv-sec"></div>${ligne(w)}`).join("")}` +
+      (exp.fiche.journal ? `<div class="pv-sec"></div>${ligne(60)}` : "") +
+      (exp.fiche.pj ? `<div class="pv-two"><span></span><span class="pv-img"></span></div>` : "") +
+      (exp.fiche.reunion ? `<div class="pv-meeting"><b></b><i></i><i></i><i></i></div>` : "");
+  }
+  return tete + `<div class="pv-body">${corps}</div><div class="pv-foot"></div>`;
+}
+
+function runExport() {
+  const d = exp.doc;
+  if (d === "liste" && exp.fmt === "csv") { exportCSV({ filtres:exp.liste.filtres }); closeExport(); return; }
+  if (d === "sauv") { exportSauvegarde(exp.sauv); closeExport(); return; }
+  closeExport();
+  if (d === "liste") doPrint("taches", exp.liste);
+  else if (d === "cal") doPrint("calendrier", { ...exp.cal });
+  else if (d === "frise") doPrint("frise", { ...exp.frise });
+  else if (d === "bord") doPrint("bord", exp.bord);
+  else if (d === "synth") doPrint("synthese", { ...exp.synth, range:synthRange });
+  else if (d === "fiche") doPrint("fiche", { ...exp.fiche, tache: data.tasks.find(t => t.id === exp.tache) });
+}
+
+/* Sauvegarde JSON au format habituel, avec les images si demandé */
+function exportSauvegarde(o) {
+  const garde = t => t.deleted || (t.kind === "note" ? o.actives : t.archived ? o.archives : o.actives);
+  const copie = { ...data, tasks: data.tasks.filter(garde) };
+  const nom = `pic-majin-${todayISO()}.json`;
+  if (!(o.images && PJ())) {
+    download(nom, JSON.stringify(copie, null, 2), "application/json");
+    toast("Sauvegarde exportée.", "ok");
+    return;
+  }
+  toast("Préparation de la sauvegarde avec les images…", "ok");
+  PJ().sauvegarde.collecterImages(copie.tasks.filter(t => !t.deleted)).then(r => {
+    download(nom, JSON.stringify({ ...copie, images:r.images }), "application/json");
+    toast(`Sauvegarde exportée avec ${r.nombre} image(s)` + (r.manquantes ? ` · ${r.manquantes} introuvable(s) sur cet appareil` : "") + ".",
+      r.manquantes ? "warn" : "ok");
+  }, () => toast("Lecture des images impossible : sauvegarde annulée.", "warn"));
+}
+
+/* ============================================================
+   Thème clair / sombre
+   ============================================================ */
+const mqSombre = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function themeEffectif() {
+  if (MAJIN) return MAJIN.theme();      // la vignette suit l'habillage choisi dans MAJIN
+  const s = data.settings.theme || "auto";
+  return (s === "sombre" || (s === "auto" && mqSombre && mqSombre.matches)) ? "dark" : "light";
+}
+function applyTheme() {
+  const th = themeEffectif();
+  document.documentElement.setAttribute("data-theme", th);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", th === "dark" ? "#000000" : "#FF7900");
+  const b = $("#btn-theme");
+  if (b) {
+    const lib = th === "dark" ? "Passer en mode clair" : "Passer en mode sombre";
+    b.innerHTML = th === "dark" ? ICO.sun : ICO.moon;
+    b.title = lib; b.setAttribute("aria-label", lib);
+  }
+  const sel = $("#cfg-theme");
+  if (sel) sel.value = data.settings.theme || "auto";
+}
+if (mqSombre && mqSombre.addEventListener) {
+  mqSombre.addEventListener("change", () => { if ((data.settings.theme || "auto") === "auto") applyTheme(); });
+}
+
+/* Liste / calendrier / frise */
+/* ============================================================
+   Utilitaires de dates (heure locale, jamais toISOString)
+   ============================================================ */
+const isoLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const dateDe = iso => { const p = String(iso).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const ajoutJours = (iso, n) => { const d = dateDe(iso); d.setDate(d.getDate() + n); return isoLocal(d); };
+const ecartJours = (a, b) => Math.round((dateDe(b) - dateDe(a)) / 864e5);
+const debutTache = t => t.date || String(t.createdAt || "").slice(0, 10) || todayISO();
+function dateLongue(iso) {
+  const d = dateDe(iso);
+  const j = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][d.getDay()];
+  return j + " " + d.getDate() + " " + MOIS[d.getMonth()] + " " + d.getFullYear();
+}
+/* Archives soumises aux mêmes filtres que la liste (sauf statut et échéance) */
+function archivesFiltrees() {
+  return archived().filter(t => matches(t, filters.q) &&
+    (!filters.collab || (t.collaboration || "") === filters.collab) &&
+    (!filters.tag || (t.tags || []).includes(filters.tag)));
+}
+/* Changement d'échéance par glisser-déposer, avec annulation */
+function deplacerEcheance(id, iso) {
+  const t = data.tasks.find(x => x.id === id);
+  if (!t || t.archived || t.echeance === iso) return;
+  const avant = t.echeance || "";
+  t.echeance = iso; t.notifiedFor = undefined;
+  touch(t); save(); queueSync(); renderView(); renderBoard();
+  toast(`« ${t.sujet || "Tâche"} » : échéance le ${frDate(iso)}.`, "ok", "Annuler", () => {
+    t.echeance = avant; touch(t); save(); queueSync(); renderView(); renderBoard();
+  });
+}
+
+/* Décaler une tâche entière : la création et l'échéance bougent ensemble, la durée reste la même */
+function decalerTache(id, jours) {
+  const t = data.tasks.find(x => x.id === id);
+  if (!t || t.archived || !t.echeance || !jours) return;
+  const avant = { date:t.date, echeance:t.echeance };
+  t.date = ajoutJours(debutTache(t), jours);
+  t.echeance = ajoutJours(t.echeance, jours);
+  t.notifiedFor = undefined;
+  touch(t); save(); queueSync(); renderView(); renderBoard();
+  toast(`« ${t.sujet || "Tâche"} » décalée de ${jours > 0 ? "+" : ""}${jours} j : du ${frDate(t.date)} au ${frDate(t.echeance)}.`, "ok", "Annuler", () => {
+    t.date = avant.date; t.echeance = avant.echeance; touch(t); save(); queueSync(); renderView(); renderBoard();
+  });
+}
+
+/* ============================================================
+   Vue calendrier — les tâches posées sur leur échéance
+   ============================================================ */
+let calMois = null;     // "AAAA-MM" affiché
+let calJour = null;     // jour sélectionné "AAAA-MM-JJ"
+
+function renderCalendrier() {
+  const box = $("#cal-board");
+  if (!box) return;
+  const today = todayISO();
+  if (!calMois) calMois = today.slice(0, 7);
+  if (!calJour) calJour = today;
+  $("#empty-taches").hidden = true;
+
+  const [y, m] = calMois.split("-").map(Number);
+  const premier = new Date(y, m - 1, 1);
+  const decalage = (premier.getDay() + 6) % 7;            // lundi en premier
+  const nbJours = new Date(y, m, 0).getDate();
+  const semaines = Math.ceil((decalage + nbJours) / 7);
+  const debut = isoLocal(new Date(y, m - 1, 1 - decalage));
+
+  const actives = filteredActives();
+  const parJour = {};
+  const ajout = (iso, item) => (parJour[iso] = parJour[iso] || []).push(item);
+  actives.filter(t => t.echeance).forEach(t => ajout(t.echeance, { t, arch:false }));
+  if (data.settings.calArchives) archivesFiltrees().forEach(t => ajout(String(t.archivedAt).slice(0, 10), { t, arch:true }));
+  const rang = it => it.arch ? 9 : STATUT_ORDER.indexOf(it.t.statut || "en-cours");
+  Object.values(parJour).forEach(l => l.sort((a, b) => rang(a) - rang(b) || String(a.t.sujet).localeCompare(String(b.t.sujet), "fr")));
+  const sansDate = actives.filter(t => !t.echeance);
+  const dansLeMois = Object.keys(parJour).filter(k => k.slice(0, 7) === calMois)
+    .reduce((n, k) => n + parJour[k].filter(i => !i.arch).length, 0);
+
+  box.innerHTML = "";
+
+  /* Barre de navigation */
+  const bar = el("div", { class:"cal-bar" });
+  const prev = el("button", { type:"button", class:"ibtn", "data-cal":"prev", "aria-label":"Mois précédent", title:"Mois précédent" }, "‹");
+  const next = el("button", { type:"button", class:"ibtn", "data-cal":"next", "aria-label":"Mois suivant", title:"Mois suivant" }, "›");
+  const titre = el("h2", { class:"cal-titre", "aria-live":"polite" }, MOIS[m - 1].replace(/^./, c => c.toUpperCase()) + " " + y);
+  const auj = el("button", { type:"button", class:"ghost-btn cal-auj", "data-cal":"today" }, "Aujourd'hui");
+  const nb = el("span", { class:"cal-nb" }, dansLeMois + (dansLeMois > 1 ? " échéances ce mois-ci" : " échéance ce mois-ci"));
+  const arch = el("label", { class:"opt cal-opt" });
+  const ck = el("input", { type:"checkbox", "data-cal":"arch" });
+  ck.checked = !!data.settings.calArchives;
+  arch.append(ck, el("span", {}, "Afficher les tâches archivées"));
+  bar.append(prev, titre, next, auj, nb, el("span", { class:"spacer" }), arch);
+  box.appendChild(bar);
+
+  /* Grille du mois */
+  const grille = el("div", { class:"cal-grid", role:"grid", "aria-label":"Calendrier des échéances" });
+  const tete = el("div", { class:"cal-row cal-head", role:"row" });
+  JOURS.forEach((j, i) => tete.appendChild(el("div", { class:"cal-dow" + (i > 4 ? " is-we" : ""), role:"columnheader" }, j)));
+  grille.appendChild(tete);
+
+  for (let w = 0; w < semaines; w++) {
+    const row = el("div", { class:"cal-row", role:"row" });
+    for (let i = 0; i < 7; i++) {
+      const iso = ajoutJours(debut, w * 7 + i);
+      const items = parJour[iso] || [];
+      const autreMois = iso.slice(0, 7) !== calMois;
+      const cell = el("div", {
+        class:"cal-day" + (autreMois ? " is-other" : "") + (i > 4 ? " is-we" : "") +
+              (iso === today ? " is-today" : "") + (iso === calJour ? " is-sel" : "") + (iso < today ? " is-past" : ""),
+        role:"gridcell", "data-day":iso, "aria-selected": String(iso === calJour)
+      });
+      const num = el("button", { type:"button", class:"cal-num", "data-sel":iso,
+        "aria-label":dateLongue(iso) + (items.length ? " · " + items.length + " tâche" + (items.length > 1 ? "s" : "") : ""),
+        title:"Double-clic : nouvelle tâche pour ce jour" }, String(dateDe(iso).getDate()));
+      cell.appendChild(num);
+      const MAX = 3;
+      items.slice(0, MAX).forEach(it => cell.appendChild(puceCalendrier(it, today)));
+      if (items.length > MAX) {
+        cell.appendChild(el("button", { type:"button", class:"cal-more", "data-sel":iso }, "+ " + (items.length - MAX) + " autre" + (items.length - MAX > 1 ? "s" : "")));
+      }
+      /* Sur téléphone : des carrés de couleur à la place des intitulés */
+      if (items.length) {
+        const dots = el("span", { class:"cal-dots", "aria-hidden":"true" });
+        items.slice(0, 4).forEach(it => {
+          const d = el("i");
+          d.style.background = it.arch ? "var(--o-green)" : STATUTS[it.t.statut || "en-cours"].color;
+          dots.appendChild(d);
+        });
+        cell.appendChild(dots);
+      }
+      row.appendChild(cell);
+    }
+    grille.appendChild(row);
+  }
+  box.appendChild(grille);
+
+  /* Sous la grille : le jour choisi et les tâches sans échéance */
+  const bas = el("div", { class:"cal-bottom" });
+
+  const jour = el("section", { class:"panel cal-panel", "aria-labelledby":"cal-jour-t" });
+  const hj = el("div", { class:"cal-panel-head" });
+  const hjt = el("div");
+  const itemsJour = parJour[calJour] || [];
+  hjt.append(el("h3", { class:"ptitle", id:"cal-jour-t" }, dateLongue(calJour).replace(/^./, c => c.toUpperCase())),
+             el("p", { class:"psub" }, itemsJour.length ? itemsJour.length + " tâche" + (itemsJour.length > 1 ? "s" : "") : "Aucune tâche ce jour-là"));
+  hj.append(hjt, el("button", { type:"button", class:"ghost-btn", "data-cal":"new" }, "+ Tâche pour ce jour"));
+  jour.appendChild(hj);
+  const ul = el("ul", { class:"cal-list" });
+  itemsJour.forEach(it => ul.appendChild(ligneCalendrier(it.t, it.arch, today)));
+  jour.appendChild(ul);
+  bas.appendChild(jour);
+
+  const sd = el("section", { class:"panel cal-panel cal-nodate", "data-nodate":"1", "aria-labelledby":"cal-sd-t" });
+  const hs = el("div");
+  hs.append(el("h3", { class:"ptitle", id:"cal-sd-t" }, "Sans échéance · " + sansDate.length),
+            el("p", { class:"psub" }, "Glissez une tâche sur un jour pour lui donner une échéance"));
+  sd.appendChild(hs);
+  const ul2 = el("ul", { class:"cal-list" });
+  sansDate.forEach(t => ul2.appendChild(ligneCalendrier(t, false, today, true)));
+  if (!sansDate.length) ul2.appendChild(el("li", { class:"cfg-note", style:"border:0" }, "Toutes les tâches filtrées ont une échéance."));
+  sd.appendChild(ul2);
+  bas.appendChild(sd);
+  box.appendChild(bas);
+}
+
+function puceCalendrier(it, today) {
+  const t = it.t;
+  const st = t.statut || "en-cours";
+  const late = !it.arch && t.echeance < today;
+  const b = el("button", {
+    type:"button", class:"cal-chip" + (it.arch ? " is-arch" : "") + (late ? " is-late" : ""),
+    "data-open":t.id, draggable: it.arch ? "false" : "true",
+    title:(t.sujet || "Sans sujet") + (t.collaboration ? " · " + t.collaboration : "") +
+          (it.arch ? " · archivée" : " · " + STATUTS[st].label + (late ? " · en retard" : ""))
+  });
+  b.style.setProperty("--chip", it.arch ? "var(--o-green)" : STATUTS[st].color);
+  b.appendChild(el("span", { class:"cal-chip-t" }, t.sujet || "Sans sujet"));
+  return b;
+}
+
+function ligneCalendrier(t, arch, today, glissable) {
+  const li = el("li");
+  const b = el("button", { type:"button", class:"cal-line", "data-open":t.id, draggable: glissable ? "true" : "false" });
+  const sq = el("span", { class:"grp-sq", "aria-hidden":"true" });
+  sq.style.background = arch ? "var(--o-green)" : STATUTS[t.statut || "en-cours"].color;
+  const txt = el("span", { class:"cal-line-t" });
+  txt.append(el("span", { class:"cal-line-s" }, t.sujet || "Sans sujet"),
+             el("span", { class:"cal-line-c" }, [t.collaboration, arch ? "archivée" : STATUTS[t.statut || "en-cours"].label].filter(Boolean).join(" · ")));
+  b.append(sq, txt);
+  if (!arch && t.echeance && t.echeance < today) b.appendChild(el("span", { class:"rel rel-late" }, ecartJours(t.echeance, today) + " j de retard"));
+  if (PJ() && aDesPJ(t)) b.appendChild(PJ().piecesJointes.indicateurs(t));
+  li.appendChild(b);
+  return li;
+}
+
+function wireCalendrier() {
+  const box = $("#cal-board");
+  box.addEventListener("click", e => {
+    const c = e.target.closest("[data-cal]");
+    if (c && c.dataset.cal !== "arch") {
+      const [y, m] = calMois.split("-").map(Number);
+      if (c.dataset.cal === "prev") calMois = isoLocal(new Date(y, m - 2, 1)).slice(0, 7);
+      else if (c.dataset.cal === "next") calMois = isoLocal(new Date(y, m, 1)).slice(0, 7);
+      else if (c.dataset.cal === "today") { calJour = todayISO(); calMois = calJour.slice(0, 7); }
+      else if (c.dataset.cal === "new") { newTask({ echeance: calJour }); return; }
+      renderCalendrier();
+      return;
+    }
+    const o = e.target.closest("[data-open]");
+    if (o) { openSheet(o.dataset.open); return; }
+    const sel = e.target.closest("[data-sel]") || e.target.closest(".cal-day");
+    if (sel) {
+      const iso = sel.dataset.sel || sel.dataset.day;
+      calJour = iso;
+      if (iso.slice(0, 7) !== calMois) calMois = iso.slice(0, 7);
+      renderCalendrier();
+      const f = $(`.cal-num[data-sel="${iso}"]`);
+      if (f) f.focus();
+    }
+  });
+  box.addEventListener("dblclick", e => {
+    const d = e.target.closest(".cal-day");
+    if (d && !e.target.closest("[data-open]")) newTask({ echeance: d.dataset.day });
+  });
+  box.addEventListener("change", e => {
+    if (e.target.dataset.cal === "arch") { data.settings.calArchives = e.target.checked; save(); renderCalendrier(); }
+  });
+  /* Clavier : flèches pour changer de jour */
+  box.addEventListener("keydown", e => {
+    const n = e.target.closest(".cal-num");
+    if (!n) return;
+    const pas = { ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7 }[e.key];
+    if (!pas) return;
+    e.preventDefault();
+    calJour = ajoutJours(n.dataset.sel, pas);
+    calMois = calJour.slice(0, 7);
+    renderCalendrier();
+    const f = $(`.cal-num[data-sel="${calJour}"]`);
+    if (f) f.focus();
+  });
+  /* Glisser une tâche sur un autre jour change son échéance */
+  box.addEventListener("dragstart", e => {
+    const o = e.target.closest("[data-open]");
+    if (!o || o.getAttribute("draggable") !== "true") return;
+    e.dataTransfer.setData("text/plain", o.dataset.open);
+    e.dataTransfer.effectAllowed = "move";
+    o.classList.add("is-dragging");
+  });
+  box.addEventListener("dragend", e => {
+    const o = e.target.closest("[data-open]");
+    if (o) o.classList.remove("is-dragging");
+    $$(".cal-day.is-over", box).forEach(d => d.classList.remove("is-over"));
+  });
+  box.addEventListener("dragover", e => {
+    const d = e.target.closest(".cal-day");
+    if (!d) return;
+    e.preventDefault();
+    $$(".cal-day.is-over", box).forEach(x => { if (x !== d) x.classList.remove("is-over"); });
+    d.classList.add("is-over");
+  });
+  box.addEventListener("drop", e => {
+    const d = e.target.closest(".cal-day");
+    if (!d) return;
+    e.preventDefault();
+    d.classList.remove("is-over");
+    const id = e.dataTransfer.getData("text/plain");
+    if (id) deplacerEcheance(id, d.dataset.day);
+  });
+}
+
+/* ============================================================
+   Vue frise chronologique — de la création à l'échéance
+   ============================================================ */
+let friseCentree = "";   // zoom pour lequel la frise a déjà été centrée sur aujourd'hui
+let friseGeo = { min:"", PX:10, nbJ:0 };   // géométrie de la frise affichée (pour l'étirement des barres)
+
+function renderFrise() {
+  const box = $("#frise-board");
+  if (!box) return;
+  $("#empty-taches").hidden = true;
+  const today = todayISO();
+  const zoom = data.settings.friseZoom || "mois";
+  const PX = { semaine:30, mois:10, trimestre:3.5 }[zoom] || 10;
+  const LABEL = window.matchMedia && matchMedia("(max-width:720px)").matches ? 150 : 280;
+
+  /* Les barres */
+  const barre = (t, arch) => {
+    let deb = debutTache(t);
+    let fin = arch ? String(t.archivedAt).slice(0, 10) : (t.echeance || today);
+    if (fin < deb) deb = fin;
+    return { t, arch, deb, fin, ech: arch ? null : (t.echeance || null),
+             retard: !arch && t.echeance && t.echeance < today, sansDate: !arch && !t.echeance };
+  };
+  const actives = filteredActives();
+  const groupes = STATUT_ORDER.map(st => ({
+    k:st, label:STATUTS[st].label, color:STATUTS[st].color,
+    items: actives.filter(t => (t.statut || "en-cours") === st).map(t => barre(t, false))
+  })).filter(g => g.items.length);
+  if (data.settings.friseArchives) {
+    const ar = archivesFiltrees().map(t => barre(t, true));
+    if (ar.length) groupes.push({ k:"archives", label:"Archivées", color:"var(--o-green)", items:ar });
+  }
+  /* Dans chaque groupe : par échéance, les « sans date » à la fin */
+  groupes.forEach(g => g.items.sort((a, b) => (a.ech || a.fin || "9999").localeCompare(b.ech || b.fin || "9999") || a.deb.localeCompare(b.deb)));
+  const toutes = groupes.flatMap(g => g.items);
+
+  /* Période affichée : du plus ancien début au plus lointain terme, bornée à deux ans */
+  let min = ajoutJours(today, -14), max = ajoutJours(today, 45);
+  toutes.forEach(b => {
+    const fin = b.retard ? today : b.fin;
+    if (b.deb < min) min = b.deb;
+    if (fin > max) max = fin;
+  });
+  if (ecartJours(min, today) > 400) min = ajoutJours(today, -400);
+  if (ecartJours(today, max) > 400) max = ajoutJours(today, 400);
+  const d0 = dateDe(min);
+  min = isoLocal(new Date(d0.getFullYear(), d0.getMonth(), 1));          // début de mois
+  const d1 = dateDe(max);
+  max = isoLocal(new Date(d1.getFullYear(), d1.getMonth() + 1, 0));      // fin de mois
+  const nbJ = ecartJours(min, max) + 1;
+  const W = Math.round(nbJ * PX);
+  const x = iso => Math.round(Math.max(0, Math.min(nbJ, ecartJours(min, iso))) * PX);
+  friseGeo = { min, PX, nbJ };
+
+  box.innerHTML = "";
+
+  /* Commandes */
+  const bar = el("div", { class:"cal-bar" });
+  const zg = el("div", { class:"seg-group", role:"group", "aria-label":"Échelle" });
+  [["semaine", "Semaines"], ["mois", "Mois"], ["trimestre", "Trimestres"]].forEach(([k, l]) => {
+    zg.appendChild(el("button", { type:"button", class:"seg" + (k === zoom ? " is-on" : ""), "data-zoom":k, "aria-pressed": String(k === zoom) }, l));
+  });
+  const arch = el("label", { class:"opt cal-opt" });
+  const ck = el("input", { type:"checkbox", "data-frise":"arch" });
+  ck.checked = !!data.settings.friseArchives;
+  arch.append(ck, el("span", {}, "Afficher les tâches archivées"));
+  const leg = el("div", { class:"fr-legend", "aria-hidden":"true" });
+  leg.innerHTML = '<span><i class="fr-k"></i>De la création à l\'échéance</span>' +
+                  '<span><i class="fr-k is-retard"></i>Retard</span>' +
+                  '<span><i class="fr-k is-sansdate"></i>Sans échéance</span>' +
+                  '<span><i class="fr-k is-ech"></i>Échéance</span>';
+  bar.append(zg, el("button", { type:"button", class:"ghost-btn cal-auj", "data-frise":"today" }, "Aujourd'hui"),
+             el("span", { class:"spacer" }), leg, arch);
+  box.appendChild(bar);
+  box.appendChild(el("p", { class:"fr-astuce" }, "Glissez une barre pour décaler la tâche entière · glissez son extrémité droite pour changer l'échéance · cliquez pour ouvrir la fiche."));
+
+  if (!toutes.length) {
+    box.appendChild(el("div", { class:"empty" }, "Aucune tâche ne correspond à ces filtres."));
+    return;
+  }
+
+  const sc = el("div", { class:"fr-scroll", tabindex:"0", role:"region", "aria-label":"Frise chronologique des tâches" });
+  const inner = el("div", { class:"fr-inner" });
+  inner.style.width = (LABEL + W) + "px";
+  inner.style.setProperty("--lab", LABEL + "px");
+
+  /* Repères verticaux : début de semaine (zoom semaine et mois) ou de mois */
+  const lundi0 = (7 - ((dateDe(min).getDay() + 6) % 7)) % 7;
+  const fond = zoom === "trimestre"
+    ? "none"
+    : `repeating-linear-gradient(to right, transparent 0, transparent ${7 * PX - 1}px, var(--line) ${7 * PX - 1}px, var(--line) ${7 * PX}px)`;
+  inner.style.setProperty("--grille", fond);
+  inner.style.setProperty("--grille-x", (lundi0 * PX) + "px");
+
+  /* En-tête : mois, puis semaines ou jours */
+  const head = el("div", { class:"fr-head" });
+  const hl = el("div", { class:"fr-label fr-corner" }, toutes.length + " tâche" + (toutes.length > 1 ? "s" : ""));
+  const ht = el("div", { class:"fr-scale" });
+  ht.style.width = W + "px";
+  const rMois = el("div", { class:"fr-scale-row fr-months" });
+  for (let d = dateDe(min); isoLocal(d) <= max; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const a = isoLocal(d), b = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    const c = el("span", { class:"fr-month" }, (zoom === "trimestre" ? MONTHS[d.getMonth()] : MOIS[d.getMonth()]) + (d.getMonth() === 0 || zoom !== "trimestre" ? " " + d.getFullYear() : ""));
+    c.style.left = x(a) + "px"; c.style.width = (x(b) + PX - x(a)) + "px";
+    rMois.appendChild(c);
+  }
+  ht.appendChild(rMois);
+  if (zoom !== "trimestre") {
+    const rSub = el("div", { class:"fr-scale-row fr-sub" });
+    if (zoom === "semaine") {
+      for (let i = 0; i < nbJ; i++) {
+        const iso = ajoutJours(min, i), dd = dateDe(iso);
+        const c = el("span", { class:"fr-tick" + (dd.getDay() === 0 || dd.getDay() === 6 ? " is-we" : "") + (iso === today ? " is-today" : "") }, String(dd.getDate()));
+        c.style.left = (i * PX) + "px"; c.style.width = PX + "px";
+        rSub.appendChild(c);
+      }
+    } else {
+      for (let i = lundi0; i < nbJ; i += 7) {
+        const iso = ajoutJours(min, i);
+        const c = el("span", { class:"fr-tick" }, String(dateDe(iso).getDate()));
+        c.style.left = (i * PX) + "px"; c.style.width = (7 * PX) + "px";
+        rSub.appendChild(c);
+      }
+    }
+    ht.appendChild(rSub);
+  }
+  const tag = el("span", { class:"fr-today-tag", "aria-hidden":"true" }, "Aujourd'hui");
+  tag.style.left = (x(today) + PX / 2) + "px";
+  if (zoom !== "semaine") ht.appendChild(tag);   // en semaines, le jour est déjà surligné
+  head.append(hl, ht);
+  inner.appendChild(head);
+
+  /* Lignes */
+  groupes.forEach(g => {
+    const gr = el("div", { class:"fr-row fr-grp" });
+    const gl = el("div", { class:"fr-label" });
+    const sq = el("span", { class:"grp-sq", "aria-hidden":"true" });
+    sq.style.background = g.color;
+    gl.append(sq, el("span", { class:"grp-label" }, g.label), el("span", { class:"grp-n" }, String(g.items.length)));
+    gr.append(gl, el("div", { class:"fr-track" }));
+    inner.appendChild(gr);
+
+    g.items.forEach(b => {
+      const t = b.t;
+      const row = el("div", { class:"fr-row" });
+      const lab = el("button", { type:"button", class:"fr-label fr-name", "data-open":t.id, title:"Ouvrir la fiche" });
+      lab.append(el("span", { class:"fr-s" }, t.sujet || "Sans sujet"),
+                 el("span", { class:"fr-c" }, [t.collaboration, b.arch ? "close le " + frDate(b.fin) : b.ech ? "échéance " + frDate(b.ech) : "sans échéance"].filter(Boolean).join(" · ")));
+      const track = el("div", { class:"fr-track" });
+
+      const dureeTxt = ecartJours(b.deb, b.fin) + 1;
+      const tip = `${t.sujet || "Sans sujet"} · du ${frDate(b.deb)} au ${frDate(b.fin)} (${dureeTxt} j)` +
+                  (b.retard ? ` · ${ecartJours(b.ech, today)} j de retard` : "") + (b.sansDate ? " · sans échéance" : "");
+      const mobile = !b.arch && !!b.ech;   // une tâche avec échéance se décale en entier
+      const bx = el("button", { type:"button", class:"fr-bar" + (b.arch ? " is-arch" : "") + (b.sansDate ? " is-sansdate" : "") + (mobile ? " is-movable" : ""),
+        "data-open":t.id, "data-move": mobile ? t.id : null,
+        title: tip + (mobile ? " · glisser pour décaler la tâche entière" : ""),
+        "aria-label": tip + (mobile ? ". Alt et flèches pour décaler la tâche entière, Entrée pour valider." : "") });
+      bx.style.left = x(b.deb) + "px";
+      bx.style.width = Math.max(PX, x(b.fin) + PX - x(b.deb)) + "px";
+      bx.style.setProperty("--bar", b.arch ? "var(--o-green)" : g.color);
+      track.appendChild(bx);
+      if (b.retard) {
+        const r = el("span", { class:"fr-retard", "aria-hidden":"true" });
+        r.style.left = (x(b.ech) + PX) + "px";
+        r.style.width = Math.max(2, x(today) - x(b.ech)) + "px";
+        track.appendChild(r);
+      }
+      if (b.ech) {
+        const m = el("span", { class:"fr-ech" + (b.retard ? " is-late" : ""), "aria-hidden":"true" });
+        m.style.left = (x(b.ech) + PX / 2) + "px";
+        track.appendChild(m);
+      }
+      /* Extrémité étirable : glisser pour changer l'échéance */
+      if (!b.arch) {
+        const grip = el("button", { type:"button", class:"fr-grip", "data-grip":t.id,
+          title: b.ech ? "Glisser pour changer l'échéance" : "Glisser pour poser une échéance",
+          "aria-label": `Échéance de « ${t.sujet || "Sans sujet"} » : ${b.ech ? frDate(b.ech) : "aucune"}. Flèches gauche et droite pour la déplacer, Maj pour une semaine, Entrée pour valider, Échap pour annuler.` });
+        grip.style.left = (x(b.fin) + PX) + "px";
+        track.appendChild(grip);
+      }
+      row.append(lab, track);
+      inner.appendChild(row);
+    });
+  });
+
+  /* Ligne d'aujourd'hui */
+  const now = el("div", { class:"fr-today", "aria-hidden":"true" });
+  now.style.left = (LABEL + x(today) + PX / 2) + "px";
+  inner.appendChild(now);
+
+  sc.appendChild(inner);
+  box.appendChild(sc);
+
+  /* À la première ouverture (et à chaque changement d'échelle) : aujourd'hui en vue */
+  if (friseCentree !== zoom) {
+    friseCentree = zoom;
+    requestAnimationFrame(() => { sc.scrollLeft = Math.max(0, x(today) - (sc.clientWidth - LABEL) * 0.3); });
+  } else if (box.dataset.scroll) {
+    sc.scrollLeft = Number(box.dataset.scroll);
+  }
+  sc.addEventListener("scroll", () => { box.dataset.scroll = String(sc.scrollLeft); }, { passive:true });
+}
+
+function wireFrise() {
+  const box = $("#frise-board");
+  let suppressClick = false;
+  box.addEventListener("click", e => {
+    if (suppressClick || e.target.closest(".fr-grip")) { suppressClick = false; e.preventDefault(); return; }
+    const z = e.target.closest("[data-zoom]");
+    if (z) { data.settings.friseZoom = z.dataset.zoom; save(); renderFrise(); return; }
+    const td = e.target.closest('[data-frise="today"]');
+    if (td) { friseCentree = ""; renderFrise(); return; }
+    const o = e.target.closest("[data-open]");
+    if (o) openSheet(o.dataset.open);
+  });
+  box.addEventListener("change", e => {
+    if (e.target.dataset.frise === "arch") { data.settings.friseArchives = e.target.checked; save(); renderFrise(); }
+  });
+
+  /* ── Deux gestes sur une barre ──
+     « fin »  : la poignée à droite change l'échéance ;
+     « bloc » : la barre entière décale création et échéance ensemble.
+     À la souris, au doigt ou au clavier (poignée : flèches ; barre : Alt + flèches ;
+     Maj = une semaine ; Entrée valide ; Échap annule). */
+  let drag = null;
+  const SEUIL = 4;   // px avant de considérer qu'on glisse (en dessous, c'est un clic)
+  const xg = iso => Math.round(Math.max(0, Math.min(friseGeo.nbJ, ecartJours(friseGeo.min, iso))) * friseGeo.PX);
+  const JS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const jourCourt = iso => JS[dateDe(iso).getDay()] + " " + frDate(iso);
+
+  function demarrer(cible, mode, clientX) {
+    const id = mode === "fin" ? cible.dataset.grip : cible.dataset.move;
+    const t = data.tasks.find(x => x.id === id);
+    if (!t || t.archived) return null;
+    const row = cible.closest(".fr-row");
+    const ech = t.echeance || todayISO();
+    return {
+      t, mode, cible, row, x0:clientX, moved:false, jours:0,
+      deb0:debutTache(t), ech0:ech, cur:ech, deb:debutTache(t),
+      bar: row.querySelector(".fr-bar"), grip: row.querySelector(".fr-grip"),
+      ech: row.querySelector(".fr-ech"), retard: row.querySelector(".fr-retard"), tip:null
+    };
+  }
+  function apercu(d) {
+    const PX = friseGeo.PX, today = todayISO();
+    if (!d.tip) {
+      d.tip = el("span", { class:"fr-tip", role:"status" });
+      d.row.querySelector(".fr-track").appendChild(d.tip);
+      d.row.classList.add("is-dragging", d.mode === "bloc" ? "is-moving" : "is-stretching");
+    }
+    const left = xg(d.deb), fin = xg(d.cur) + PX;
+    d.bar.style.left = left + "px";
+    d.bar.style.width = Math.max(PX, fin - left) + "px";
+    d.bar.classList.remove("is-sansdate");
+    if (d.grip) d.grip.style.left = fin + "px";
+    const late = d.cur < today;
+    if (d.retard) {
+      d.retard.style.display = late ? "" : "none";
+      if (late) { d.retard.style.left = fin + "px"; d.retard.style.width = Math.max(2, xg(today) - xg(d.cur)) + "px"; }
+    }
+    if (!d.ech) { d.ech = el("span", { class:"fr-ech", "aria-hidden":"true" }); d.row.querySelector(".fr-track").appendChild(d.ech); }
+    d.ech.style.left = (xg(d.cur) + PX / 2) + "px";
+    d.ech.classList.toggle("is-late", late);
+    if (d.mode === "bloc") {
+      d.tip.textContent = `${frDate(d.deb)} → ${frDate(d.cur)}` + (d.jours ? ` (${d.jours > 0 ? "+" : ""}${d.jours} j)` : "");
+      d.tip.style.left = fin + "px";
+    } else {
+      const ecart = d.t.echeance ? ecartJours(d.t.echeance, d.cur) : null;
+      d.tip.textContent = jourCourt(d.cur) + (ecart ? ` (${ecart > 0 ? "+" : ""}${ecart} j)` : d.t.echeance ? "" : " · nouvelle échéance");
+      d.tip.style.left = fin + "px";
+    }
+  }
+  function regler(d, jours) {
+    if (d.mode === "bloc") {
+      d.jours = jours;
+      d.deb = ajoutJours(d.deb0, jours);
+      d.cur = ajoutJours(d.ech0, jours);
+    } else {
+      let iso = ajoutJours(d.ech0, jours);
+      if (iso < d.deb0) iso = d.deb0;            // jamais avant la création
+      d.jours = ecartJours(d.ech0, iso);
+      d.cur = iso;
+    }
+  }
+  function terminer(d, valider) {
+    d.row.classList.remove("is-dragging", "is-moving", "is-stretching");
+    const id = d.t.id;
+    if (valider && d.mode === "bloc" && d.jours) decalerTache(id, d.jours);
+    else if (valider && d.mode === "fin" && d.cur !== (d.t.echeance || "") && (d.moved || d.t.echeance)) deplacerEcheance(id, d.cur);
+    else renderFrise();
+    if (d.clavier) {
+      const g = d.mode === "fin" ? $(`.fr-grip[data-grip="${id}"]`) : $(`.fr-bar[data-move="${id}"]`);
+      if (g) g.focus();
+    }
+  }
+
+  box.addEventListener("pointerdown", e => {
+    if (e.button > 0 || drag) return;
+    const g = e.target.closest(".fr-grip");
+    const b = !g && e.target.closest(".fr-bar[data-move]");
+    if (!g && !b) return;
+    if (g) e.preventDefault();
+    drag = demarrer(g || b, g ? "fin" : "bloc", e.clientX);
+    if (drag) (g || b).setPointerCapture(e.pointerId);
+  });
+  box.addEventListener("pointermove", e => {
+    if (!drag || drag.clavier) return;
+    const dx = e.clientX - drag.x0;
+    if (!drag.moved && Math.abs(dx) < SEUIL) return;
+    drag.moved = true;
+    const jours = Math.round(dx / friseGeo.PX);
+    if (jours !== drag.jours || !drag.tip) {
+      regler(drag, jours);
+      apercu(drag);
+    }
+  });
+  const relache = e => {
+    if (!drag || drag.clavier) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;                      // simple clic : la fiche s'ouvre normalement
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
+    terminer(d, e.type === "pointerup");
+  };
+  box.addEventListener("pointerup", relache);
+  box.addEventListener("pointercancel", relache);
+
+  box.addEventListener("keydown", e => {
+    const g = e.target.closest(".fr-grip");
+    const b = !g && e.target.closest(".fr-bar[data-move]");
+    if (!g && !b) return;
+    const pas = { ArrowLeft:-1, ArrowRight:1 }[e.key];
+    if (pas && (g || e.altKey)) {
+      e.preventDefault();
+      if (!drag) { drag = demarrer(g || b, g ? "fin" : "bloc", 0); if (!drag) return; drag.clavier = true; }
+      drag.moved = true;
+      regler(drag, drag.jours + pas * (e.shiftKey ? 7 : 1));
+      apercu(drag);
+    } else if (e.key === "Enter" && drag && drag.clavier) {
+      e.preventDefault();
+      const d = drag; drag = null; terminer(d, true);
+    } else if (e.key === "Escape" && drag && drag.clavier) {
+      e.preventDefault(); e.stopPropagation();
+      const d = drag; drag = null; terminer(d, false);
+    }
+  });
+  box.addEventListener("focusout", e => {
+    if (drag && drag.clavier && e.target === drag.cible) { const d = drag; drag = null; terminer(d, false); }
+  });
+}
+
+function setVue(v) {
+  if (MAJIN) MAJIN.setVue(v);
+  else {
+    if (!["liste", "calendrier", "frise"].includes(v)) v = "liste";
+    data.settings.vue = v; save();
+  }
+  majBoutonsVue();
+  renderView();
+}
+function majBoutonsVue() {
+  const v = vueActive();
+  document.body.dataset.vue = v;
+  $$("[data-vue]").forEach(b => {
+    if (b.tagName !== "BUTTON") return;
+    b.classList.toggle("is-on", b.dataset.vue === v);
+    b.setAttribute("aria-pressed", String(b.dataset.vue === v));
+  });
+}
+
 function setView(v) {
   view = v;
   $$(".tab").forEach(t => {
@@ -2544,197 +3869,13 @@ function setView(v) {
   window.scrollTo({ top:0, behavior:"smooth" });
 }
 
-/* Rend la vue des tâches, tableau ou kanban selon le mode actif. */
-/* ============================================================
-   VUE FOCUS — lecture adaptée à la vignette MAJIN
-
-   Une vignette de tableau de bord répond à « qu'est-ce qui presse », pas
-   « montre-moi onze colonnes ». Les tâches sont donc groupées par urgence et
-   réduites à deux lignes : le sujet, puis la collaboration et l'objectif en
-   second plan.
-
-   Ce n'est qu'un affichage de plus : le tableau reste seul maître sur /taf/ et
-   en plein écran, avec son tri, son édition en cellule et son impression.
-   ============================================================ */
-
-const FOCUS_PLIS = "taf-focus-plis";
-
-// Le tri par échéance est la raison d'être de cette vue : il ne suit pas le
-// tri de colonne choisi par l'utilisateur, qui reprend la main au tableau.
-const FOCUS_GROUPES = [
-  { id:"retard",  label:"En retard",     test:d => d !== null && d < 0 },
-  { id:"jour",    label:"Aujourd'hui",   test:d => d === 0 },
-  { id:"semaine", label:"Cette semaine", test:d => d !== null && d > 0 && d <= 7 },
-  { id:"mois",    label:"Ce mois",       test:d => d !== null && d > 7 && d <= 31 },
-  { id:"apres",   label:"Plus tard",     test:d => d !== null && d > 31 },
-  { id:"sans",    label:"Sans échéance", test:d => d === null },
-];
-
-function focusPlis() {
-  try { return JSON.parse(localStorage.getItem(FOCUS_PLIS) || "{}") || {}; }
-  catch (e) { return {}; }
-}
-function focusBasculePli(id) {
-  const p = focusPlis();
-  p[id] = !p[id];
-  try { localStorage.setItem(FOCUS_PLIS, JSON.stringify(p)); } catch (e) {}
-  renderFocus();
-}
-
-// Échéance en clair : « demain » se lit plus vite qu'une date à déchiffrer.
-function focusEcheance(d) {
-  if (d === null) return "—";
-  if (d < -1) return Math.abs(d) + " j de retard";
-  if (d === -1) return "hier";
-  if (d === 0) return "aujourd'hui";
-  if (d === 1) return "demain";
-  if (d <= 7) return "dans " + d + " j";
-  return "";
-}
-
-function renderFocus() {
-  const wrap = $("#focus-list");
-  if (!wrap) return;
-  const liste = filteredActives();
-
-  // ── Bandeau de synthèse ──────────────────────────────────────────────────
-  // Les compteurs portent le filtre correspondant : voir « 3 en retard » et ne
-  // pas pouvoir cliquer dessus serait une frustration gratuite.
-  const retard = liste.filter(t => { const d = daysUntil(t.echeance); return d !== null && d < 0; }).length;
-  const semaine = liste.filter(t => { const d = daysUntil(t.echeance); return d !== null && d >= 0 && d <= 7; }).length;
-  const bloquees = liste.filter(t => (t.statut || "en-cours") === "bloquee").length;
-
-  const sum = $("#focus-sum");
-  if (sum) {
-    const puce = (cle, val, txt, actif, cls) =>
-      `<button class="fsum ${cls || ""}${actif ? " is-on" : ""}" data-filtre="${cle}" data-val="${val}">`
-      + `<b>${txt.n}</b> <span>${txt.l}</span></button>`;
-    sum.innerHTML =
-      puce("ech", "late", { n:retard, l:"en retard" }, filters.ech === "late", retard ? "is-late" : "") +
-      puce("ech", "7", { n:semaine, l:"sous 7 j" }, filters.ech === "7", "") +
-      puce("statut", "bloquee", { n:bloquees, l:"bloquées" }, filters.statut === "bloquee", "") +
-      `<button class="fsum fsum-clear" data-filtre="clear" data-val="">Tout</button>`;
-  }
-
-  // ── Groupes ──────────────────────────────────────────────────────────────
-  const parGroupe = {};
-  FOCUS_GROUPES.forEach(g => parGroupe[g.id] = []);
-  liste.forEach(t => {
-    const d = daysUntil(t.echeance);
-    const g = FOCUS_GROUPES.find(x => x.test(d)) || FOCUS_GROUPES[FOCUS_GROUPES.length - 1];
-    parGroupe[g.id].push(t);
-  });
-  // À l'intérieur d'un groupe, le plus urgent d'abord ; les sans-échéance
-  // gardent l'ordre du tableau.
-  Object.values(parGroupe).forEach(arr => arr.sort((a, b) =>
-    String(a.echeance || "9999").localeCompare(String(b.echeance || "9999"))));
-
-  const plis = focusPlis();
-  let html = "";
-
-  FOCUS_GROUPES.forEach(g => {
-    const arr = parGroupe[g.id];
-    // Un groupe vide n'apprend rien — sauf « En retard », dont l'absence est
-    // une bonne nouvelle qui mérite d'être affichée.
-    if (!arr.length && g.id !== "retard") return;
-    const plie = !!plis[g.id];
-
-    html += `<div class="fgrp${g.id === "retard" ? " is-late" : ""}${plie ? " is-folded" : ""}">`
-      + `<button class="fgrp-h" data-pli="${g.id}" aria-expanded="${!plie}">`
-      + `<span class="fgrp-caret">▾</span>${g.label}`
-      + `<span class="fgrp-n">${arr.length}</span></button>`;
-
-    if (!plie) {
-      if (!arr.length) {
-        html += `<div class="fgrp-ok">Rien en retard</div>`;
-      } else {
-        arr.forEach(t => {
-          const st = statusOf(t);
-          const d = daysUntil(t.echeance);
-          const meta = [t.collaboration, t.objectif].filter(Boolean).join(" · ");
-          const quand = focusEcheance(d) || (t.echeance ? frDate(t.echeance) : "—");
-          html += `<button class="frow" data-open="${t.id}">`
-            + `<span class="frow-rail ${st.cls}"></span>`
-            + `<span class="frow-mid">`
-            +   `<span class="frow-s">${escapeHtml(t.sujet || "Sans sujet")}</span>`
-            +   (meta ? `<span class="frow-m">${escapeHtml(meta)}</span>` : "")
-            + `</span>`
-            + `<span class="frow-d">${escapeHtml(quand)}</span>`
-            + `<span class="frow-b ${st.cls}">${escapeHtml(st.label)}</span>`
-            + `</button>`;
-        });
-      }
-    }
-    html += `</div>`;
-  });
-
-  wrap.innerHTML = html;
-  const vide = $("#focus-empty");
-  if (vide) vide.hidden = liste.length > 0;
-}
-
-// Date courte, pour les échéances lointaines que focusEcheance laisse vides.
-function frDate(iso) {
-  const p = String(iso).split("-");
-  return p.length === 3 ? p[2] + "/" + p[1] : iso;
-}
-
-function escapeHtml(t) {
-  return String(t == null ? "" : t)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-// ── Ajout en une ligne ──────────────────────────────────────────────────────
-// Crée directement, sans ouvrir la fiche : sur un tableau de bord, noter une
-// tâche doit coûter une frappe, pas un aller-retour dans un panneau.
-function focusAjout() {
-  const input = $("#focus-add-input");
-  if (!input) return;
-  const sujet = input.value.trim();
-  if (!sujet) return;
-  const now = new Date().toISOString();
-  data.tasks.unshift({
-    id:uid(), date:todayISO(), sujet, collaboration:"", objectif:"",
-    echeance:"", action:"", commentaire:"", rex:"",
-    archived:false, deleted:false, ...taskDefaults(),
-    createdAt:now, updatedAt:now,
-  });
-  input.value = "";
-  save(); queueSync(); renderAll();
-  toast("Tâche ajoutée.", "ok");
-}
-
-// ── Bascule Focus / Tableau ─────────────────────────────────────────────────
-// Mémorisée hors des réglages synchronisés : c'est un confort d'affichage lié
-// à la taille de l'écran, pas une préférence à propager sur les autres machines.
-function focusActif() {
-  if (!EMBED) return false;
-  return localStorage.getItem("taf-focus-off") !== "1";
-}
-function basculeFocus() {
-  localStorage.setItem("taf-focus-off", focusActif() ? "1" : "0");
-  appliqueFocus();
-}
-function appliqueFocus() {
-  const on = focusActif();
-  const vue = $("#focus-view");
-  const tab = document.querySelector("#view-taches .table-scroll");
-  const btn = $("#btn-focus");
-  if (vue) vue.hidden = !on;
-  if (tab) tab.style.display = on ? "none" : "";
-  if (btn) { btn.hidden = !EMBED; btn.textContent = on ? "Tableau" : "Focus"; }
-  document.documentElement.classList.toggle("focus-on", on);
-  if (on) renderFocus();
-}
-
+/* Rend la vue des tâches : liste, calendrier ou frise selon le mode actif. */
 function renderView() {
-  if (data.settings.kanban) { renderKanban(); refreshCounters(); }
+  const v = vueActive();
+  if (v === "focus") { MAJIN.rendreFocus(); refreshCounters(); $("#empty-taches").hidden = actives().length > 0; }
+  else if (v === "calendrier") { renderCalendrier(); refreshCounters(); }
+  else if (v === "frise") { renderFrise(); refreshCounters(); }
   else renderTable();
-  // Le tableau est toujours construit, même masqué : la vue Focus n'est
-  // qu'une seconde lecture des mêmes données, et la bascule doit être
-  // instantanée dans les deux sens.
-  if (typeof appliqueFocus === "function" && EMBED) appliqueFocus();
 }
 
 function renderAll() {
@@ -2749,42 +3890,7 @@ function wire() {
   $("#empty-taches").addEventListener("click", e => {
     if (e.target.dataset.act === "new-from-empty") newTask();
   });
-  $("#btn-focus").addEventListener("click", basculeFocus);
-  $("#focus-add-btn").addEventListener("click", focusAjout);
-  $("#focus-add-input").addEventListener("keydown", e => {
-    if (e.key === "Enter") focusAjout();
-  });
-
-  // Délégation : la liste est reconstruite à chaque rendu, des écouteurs posés
-  // sur les lignes seraient perdus au premier rafraîchissement.
-  $("#focus-list").addEventListener("click", e => {
-    const pli = e.target.closest("[data-pli]");
-    if (pli) return focusBasculePli(pli.dataset.pli);
-    const row = e.target.closest("[data-open]");
-    if (row) openSheet(row.dataset.open);
-  });
-
-  $("#focus-sum").addEventListener("click", e => {
-    const b = e.target.closest("[data-filtre]");
-    if (!b) return;
-    if (b.dataset.filtre === "clear") {
-      filters.ech = ""; filters.statut = "";
-    } else if (b.dataset.filtre === "ech") {
-      filters.ech = filters.ech === b.dataset.val ? "" : b.dataset.val;
-      filters.statut = "";
-    } else {
-      filters.statut = filters.statut === b.dataset.val ? "" : b.dataset.val;
-      filters.ech = "";
-    }
-    // Les listes déroulantes doivent refléter le filtre posé depuis le
-    // bandeau, sinon l'utilisateur y lit l'inverse de ce qu'il voit.
-    const se = $("#f-echeance"); if (se) se.value = filters.ech;
-    const ss = $("#f-statut");   if (ss) ss.value = filters.statut;
-    renderView();
-  });
-
-  $("#btn-print").addEventListener("click", () => doPrint("taches"));
-  $("#btn-print-arch").addEventListener("click", () => doPrint("archives"));
+  $("#btn-print").addEventListener("click", () => openExport(docParDefaut()));
   $("#btn-columns").addEventListener("click", openCfg);
   $("#btn-settings").addEventListener("click", openCfg);
 
@@ -2795,17 +3901,24 @@ function wire() {
     qTimer = setTimeout(() => { filters.q = e.target.value; renderView(); }, 130);
   });
   $("#f-collab").addEventListener("change", e => { filters.collab = e.target.value; renderView(); });
-  $("#f-echeance").addEventListener("change", e => { filters.ech = e.target.value; renderView(); });
+  $("#f-collab-arch").addEventListener("change", () => refreshCounters());
+  $("#filtre-echeance").addEventListener("change", e => { filters.ech = e.target.value; renderView(); });
   $("#f-tag").addEventListener("change", e => { filters.tag = e.target.value; renderView(); });
-  $("#f-statut").addEventListener("change", e => { filters.statut = e.target.value; renderView(); });
-  $("#f-tag-arch").addEventListener("change", e => { filters.tagArch = e.target.value; renderArchives(); });
-  /* Kanban */
-  $("#btn-kanban").addEventListener("click", () => {
-    data.settings.kanban = !data.settings.kanban; save();
-    document.body.classList.toggle("is-kanban", data.settings.kanban);
-    $("#btn-kanban").textContent = data.settings.kanban ? "Tableau" : "Kanban";
-    renderView();
+  $("#seg-statut").addEventListener("click", e => {
+    const b = e.target.closest("[data-statut]");
+    if (!b) return;
+    filters.statut = b.dataset.statut; renderView();
   });
+  $("#seg-rex").addEventListener("click", e => {
+    const b = e.target.closest("[data-todo]");
+    if (!b) return;
+    filters.rexTodo = b.dataset.todo === "1"; renderArchives();
+  });
+  $("#f-tag-arch").addEventListener("change", e => { filters.tagArch = e.target.value; renderArchives(); refreshCounters(); });
+  /* Liste / calendrier / frise */
+  ["liste", "calendrier", "frise"].forEach(v => $("#view-" + v).addEventListener("click", () => setVue(v)));
+  wireCalendrier();
+  wireFrise();
   $("#q-arch").addEventListener("input", e => { filters.qArch = e.target.value; renderArchives(); });
   $("#f-collab-arch").addEventListener("change", e => { filters.collabArch = e.target.value; renderArchives(); });
 
@@ -2824,12 +3937,22 @@ function wire() {
 
   /* Actions dans le tableau */
   $("#body-taches").addEventListener("click", e => {
+    const g = e.target.closest("[data-grp]");
+    if (g) {
+      const st = g.dataset.grp;
+      data.settings.closedGroups = { ...(data.settings.closedGroups || {}), [st]: !(data.settings.closedGroups || {})[st] };
+      save(); renderTable();
+      const again = $(`[data-grp="${st}"]`);
+      if (again) again.focus();
+      return;
+    }
     const tr = e.target.closest("tr");
     if (!tr) return;
     const act = e.target.closest("[data-act]");
     if (!act) return;
     const id = tr.dataset.id;
-    if (act.dataset.act === "archive") archiveTask(id, act);
+    if (act.dataset.act === "sujet") openSheet(id);
+    else if (act.dataset.act === "archive") archiveTask(id, act);
     else if (act.dataset.act === "open") openSheet(id);
     else if (act.dataset.act === "edit") openEditorFor(id, act.dataset.key);
   });
@@ -2837,7 +3960,8 @@ function wire() {
     const c = e.target.closest(".cell");
     if (c && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
-      openEditorFor(c.closest("tr").dataset.id, c.dataset.key);
+      if (c.dataset.key === "sujet") openSheet(c.closest("tr").dataset.id);
+      else openEditorFor(c.closest("tr").dataset.id, c.dataset.key);
     }
   });
 
@@ -2852,6 +3976,7 @@ function wire() {
 
   /* Panneau détail */
   $("#sheet-close").addEventListener("click", closeSheet);
+  $("#sheet-print").addEventListener("click", () => { const id = sheetId; openExport("fiche", id); });
   $("#sheet-backdrop").addEventListener("click", e => { if (e.target.id === "sheet-backdrop") closeSheet(); });
   $("#sheet-validate").addEventListener("click", validateSheet);
   $("#sheet-duplicate").addEventListener("click", () => {
@@ -2882,8 +4007,6 @@ function wire() {
   $("#cfg-dense").addEventListener("change", e => {
     data.settings.dense = e.target.checked; save();
     document.body.classList.toggle("is-dense", data.settings.dense);
-  document.body.classList.toggle("is-kanban", !!data.settings.kanban);
-  if (data.settings.kanban && $("#btn-kanban")) $("#btn-kanban").textContent = "Tableau";
   });
   $("#cfg-notif-ask").addEventListener("click", () => {
     if (!("Notification" in window)) return;
@@ -2944,7 +4067,21 @@ function wire() {
 
   /* Synthèse REX */
   $("#btn-synth").addEventListener("click", openSynth);
-  $("#btn-print-bord").addEventListener("click", () => doPrint("bord"));
+  $("#btn-print-bord").addEventListener("click", () => openExport("bord"));
+
+  /* Exporter et imprimer */
+  $("#export-close").addEventListener("click", closeExport);
+  $("#export-cancel").addEventListener("click", closeExport);
+  $("#export-go").addEventListener("click", runExport);
+  $("#export-backdrop").addEventListener("click", e => { if (e.target.id === "export-backdrop") closeExport(); });
+  $("#cfg-export-open").addEventListener("click", () => { closeCfg(); openExport("sauv"); });
+
+  /* Thème */
+  $("#btn-theme").addEventListener("click", () => {
+    data.settings.theme = themeEffectif() === "dark" ? "clair" : "sombre";
+    save(); applyTheme();
+  });
+  $("#cfg-theme").addEventListener("change", e => { data.settings.theme = e.target.value; save(); applyTheme(); });
   $("#synth-close").addEventListener("click", closeSynth);
   $("#synth-print").addEventListener("click", () => doPrint("synthese"));
   $("#synth-range").addEventListener("change", e => { synthRange = e.target.value; renderSynth(); });
@@ -3010,12 +4147,21 @@ function wire() {
   /* Raccourcis */
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
-      if (!$("#sheet-backdrop").hidden) closeSheet();
+      if (document.querySelector("dialog.pj-visionneuse[open]")) return;   // la visionneuse se ferme d'abord
+      if (!$("#export-backdrop").hidden) closeExport();
+      else if (!$("#sheet-backdrop").hidden) closeSheet();
       else if (!$("#synth-backdrop").hidden) closeSynth();
       else if (!$("#cfg-backdrop").hidden) closeCfg();
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && view === "taches") {
-      e.preventDefault(); doPrint("taches");
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      openExport(docParDefaut(), !$("#sheet-backdrop").hidden ? sheetId : null);
+    }
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) &&
+        $("#sheet-backdrop").hidden && $("#export-backdrop").hidden && $("#cfg-backdrop").hidden) {
+      e.preventDefault();
+      if (view === "bord") setView("taches");
+      (view === "archives" ? $("#q-arch") : $("#q")).focus();
     }
     if (e.key === "n" && !e.ctrlKey && !e.metaKey && !e.altKey &&
         !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && view === "taches") {
@@ -3041,39 +4187,39 @@ window.addEventListener("beforeinstallprompt", e => {
 /* ---------- Démarrage ---------- */
 function boot() {
   if (checkShareMode()) return;
-
-  if (EMBED) {
-    document.documentElement.classList.add("is-embed");
-    const grow = $("#btn-embed-size");
-    if (grow) {
-      grow.hidden = false;
-      grow.addEventListener("click", () => hostPost({ type:"taf:expand" }));
-    }
-    /* MAJIN prévient quand la vignette passe en plein écran : on adapte le
-       bouton pour qu'il propose l'action inverse. */
-    window.addEventListener("message", (e) => {
-      if (e.origin !== HOST_ORIGIN) return;
-      const d = e.data || {};
-      if (d.type !== "majin:mode" || !grow) return;
-      const full = d.mode === "full";
-      grow.textContent = full ? "⤡" : "⤢";
-      grow.title = full ? "Réduire" : "Agrandir";
-      grow.onclick = () => hostPost({ type: full ? "taf:collapse" : "taf:expand" });
-    });
-  }
-
   if (migrated) save();
   purgeTombstones();
   migrateTasks();
   pruneEmptyTasks();
   document.body.classList.toggle("is-dense", data.settings.dense);
-  document.body.classList.toggle("is-kanban", !!data.settings.kanban);
-  if (data.settings.kanban && $("#btn-kanban")) $("#btn-kanban").textContent = "Tableau";
+  /* Le Kanban n'existe plus : on revient à la liste. */
+  if ("kanban" in data.settings) { delete data.settings.kanban; save(); }
+  if (!["liste", "calendrier", "frise"].includes(data.settings.vue)) data.settings.vue = "liste";
+  applyTheme();
+  /* Refonte 2026 : la liste ne garde que l'essentiel, une seule fois.
+     Le statut est porté par les groupes, la date de création s'affiche sous le sujet ;
+     tout reste réaffichable depuis « Colonnes ». */
+  if (!data.settings.design2026) {
+    ["date", "statut", "commentaire", "score", "rex"].forEach(k => {
+      const c = data.columns.find(x => x.key === k);
+      if (c) c.visible = false;
+    });
+    data.settings.design2026 = true;
+    touchMeta(); save();
+  }
   wire();
+  if (MAJIN) MAJIN.demarrer({
+    data: () => data, filters, statuts:STATUTS, actives, filteredActives, daysUntil, todayISO, uid, esc, taskDefaults,
+    addNote, openSheet, archiveTask, toast, setVue, renderView, applyTheme,
+    enregistrer: () => { save(); queueSync(); renderAll(); },
+    vueChangee: () => { majBoutonsVue(); renderView(); }
+  });
+  majBoutonsVue();
   renderAll();
+  if (MAJIN) MAJIN.pret();
   setSyncState(data.sync.enabled ? "pending" : "off");
 
-  if ("serviceWorker" in navigator && !EMBED) {
+  if ("serviceWorker" in navigator && !MAJIN) {
     /* Un service worker déjà en place signifie que l'application tournait
        sur une version antérieure : quand la nouvelle prend la main, on
        recharge une fois pour que l'écran corresponde au code servi. */
@@ -3093,12 +4239,13 @@ function boot() {
       .catch(() => {});
   }
 
-  const started = (!EMBED && data.settings.intro !== false && window.PICIntro)
+  const started = (!MAJIN && data.settings.intro !== false && window.PICIntro)
     ? window.PICIntro.play({ sound: data.settings.introSon !== false })
     : Promise.resolve();
 
   started.then(() => {
     if (data.sync.enabled) { writeSpaceForWorker(); syncNow(true); }
+    configurerCaptures();
     checkReminders();
   });
 
@@ -3108,7 +4255,7 @@ function boot() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) { refreshCounters(); checkReminders(); if (data.sync.enabled) syncNow(true); }
   });
-  window.addEventListener("online",  () => { if (data.sync.enabled) syncNow(true); });
+  window.addEventListener("online",  () => { if (data.sync.enabled) { syncNow(true); configurerCaptures(); } });
   window.addEventListener("offline", () => setSyncState("offline"));
 }
 boot();

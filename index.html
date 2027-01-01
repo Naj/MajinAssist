@@ -262,13 +262,7 @@ body>*{position:relative;z-index:1;}
 .wfday .fi{font-size:20px;margin:4px 0;}
 .wfday .ft{font-size:11px;font-weight:700;white-space:nowrap;}
 
-/* AGENDA IFRAME — design amélioré */
-.cal-shell{border-radius:10px;overflow:hidden;border:1px solid var(--bor);background:#fff;position:relative;display:flex;flex-direction:column;min-height:240px;}
-.cal-shell::before{content:'Google Agenda';position:absolute;top:0;left:0;right:0;height:28px;background:linear-gradient(90deg,rgba(234,67,53,0.9),rgba(66,133,244,0.9));display:flex;align-items:center;padding:0 12px;font-size:11px;font-weight:700;color:#fff;letter-spacing:2px;text-transform:uppercase;z-index:2;}
-.cal-shell iframe{display:block;width:100%;height:260px;flex:1;border:none;margin-top:28px;}
-.cal-shell-toolbar{display:flex;gap:6px;padding:6px 8px;background:rgba(26,26,32,0.95);border-top:1px solid var(--bor);border-bottom-left-radius:10px;border-bottom-right-radius:10px;flex-shrink:0;flex-wrap:wrap;}
-.cal-tool-btn{font-size:11px;padding:3px 10px;background:var(--s2);border:1px solid var(--bor);color:var(--mut);border-radius:6px;cursor:pointer;font-weight:700;transition:all .15s;font-family:var(--font);}
-.cal-tool-btn:hover{border-color:var(--r);color:var(--txt);}
+
 
 /* CHAT */
 .chat-area{display:flex;flex-direction:column;gap:9px;min-height:120px;max-height:340px;overflow-y:auto;padding:4px;}
@@ -331,7 +325,7 @@ body.dash-edit-active /* EN-TÊTE MODIFIABLE */
 
 /* Base commune à tous les boutons cliquables */
 .btn-sm,.btn-ghost,.mic-btn,.send-btn,.tab,.wfx-btn,
-.cal-tool-btn,.modal-close,.edit-row-btn,.sug,.news-ctrl-btn{
+.modal-close,.edit-row-btn,.sug,.news-ctrl-btn{
   position:relative;overflow:hidden;
 }
 
@@ -549,14 +543,6 @@ body.dash-edit-active /* EN-TÊTE MODIFIABLE */
 .app-row .app-name{font-size:13px;font-weight:700;flex:1;}
 .app-row .app-sub{font-size:11px;color:var(--mut);}
 
-/* ── cal-tool-btn ── */
-.cal-tool-btn{
-  font-size:11px;padding:3px 10px;background:var(--s2);border:1px solid var(--bor);
-  color:var(--mut);border-radius:6px;cursor:pointer;font-weight:700;
-  transition:all .15s;font-family:var(--font);
-}
-.cal-tool-btn:hover{border-color:var(--r);color:var(--txt);background:rgba(226,74,74,.08);transform:translateY(-1px);}
-.cal-tool-btn:active{transform:scale(.95);}
 
 /* ── modal-close ── */
 .modal-close{
@@ -741,14 +727,12 @@ body.dash-edit-active /* EN-TÊTE MODIFIABLE */
 :root.light .main-input{background:var(--s2);color:var(--txt);}
 :root.light .news-ticker{background:rgba(244,244,246,0.98);}
 :root.light .sug{background:rgba(238,238,242,0.9);}
-:root.light .cal-shell-toolbar{background:rgba(240,240,244,0.98);}
 :root.light .wfx-btn{background:rgba(255,255,255,0.7);}
 :root.light code{background:rgba(0,0,0,0.08);color:#5b21b6;}
 :root.light .dash-widget{background:rgba(255,255,255,0.95);}
 :root.light .wtag{background:rgba(238,238,242,0.9);}
 :root.light .info-box.ai{background:rgba(167,139,250,0.07);}
 :root.light .info-box.g{background:rgba(52,168,83,0.07);}
-:root.light .cal-tool-btn{background:var(--s2);}
 :root.light .tabs{background:rgba(255,255,255,0.97);}
 
 /* ═══════════════════════════════════════════════════════
@@ -890,7 +874,7 @@ body.is-electron .electron-close-btn{display:flex;}
 /* Bouton supprimer widget — injecté en mode disposition */
 .dw-del-btn{
   display:none;
-  position:absolute;bottom:6px;right:6px;z-index:20;
+  position:absolute;bottom:6px;left:6px;z-index:20;
   width:26px;height:26px;
   background:rgba(220,38,38,0.15);
   border:1px solid rgba(220,38,38,0.4);
@@ -957,21 +941,13 @@ body.is-electron .electron-close-btn{display:flex;}
   max-height:none;
   flex:1;
 }
-/* L'iframe calendrier remplit le widget quand agrandi */
-.dash-widget[class*="row-"] .cal-shell{
-  flex:1;
-}
-.dash-widget[class*="row-"] .cal-shell iframe{
-  height:100%;
-  min-height:200px;
-}/* ═══ Agenda — hauteur suivant la vignette ═══ */
+/* ═══ Agenda — hauteur suivant la vignette ═══ */
 /* La chaîne doit être continue de la vignette jusqu'à la liste : un seul
    maillon en hauteur automatique et flex:1 n'a plus de repère. min-height:0
    est indispensable, sans quoi un enfant flex refuse de rétrécir sous la
    taille de son contenu et déborde au lieu de défiler. */
 #dw-cal.dg-placed > .pan{ display:flex; flex-direction:column; overflow:hidden; }
 #dw-cal #calView{ flex:1; min-height:0; display:flex; flex-direction:column; }
-#dw-cal .cal-shell{ flex:1; min-height:0; display:flex; flex-direction:column; }
 #agendaList{ min-height:0; }
 
 /* ═══ Réglage d'icône dans la modale de vignette ═══ */
@@ -1129,8 +1105,6 @@ body.zen #zenBtn{ color:var(--r); }
 }
 .dash-widget.dg-placed > .pan{ flex:1; overflow:auto; min-height:0; }
 .dash-widget.dg-placed .chat-area{ max-height:none; flex:1; }
-.dash-widget.dg-placed .cal-shell{ flex:1; }
-.dash-widget.dg-placed .cal-shell iframe{ height:100%; min-height:200px; }
 
 /* Vignette en cours de manipulation */
 .dash-widget.dg-active{
@@ -1382,17 +1356,148 @@ body{background:var(--maj-bg-grad);}
 }
 .dash-widget:hover::after{opacity:1;animation:majSheen .9s ease;}
 /* Pas de soulèvement pendant le drag / redimensionnement / édition — évite tout décalage de mesure */
-body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-editing-media .dash-widget,
-.dash-widget.dragging,.dash-widget.drag-over,.dash-widget:active{transform:none!important;box-shadow:var(--maj-glow)!important;}
+body[class*="dash-editing"] .dash-widget,
+.dash-widget.dragging,.dash-widget.drag-over{transform:none!important;box-shadow:var(--maj-glow)!important;}
 
 /* Modales, vignettes, jours météo — même langage visuel, coins plus doux */
 .modal-box{background:var(--maj-panel)!important;border-color:var(--maj-bd)!important;border-radius:var(--maj-rad);box-shadow:var(--maj-glow);backdrop-filter:var(--maj-blur);-webkit-backdrop-filter:var(--maj-blur);}
-.tile,.app-row,.wfday,.cal-shell-toolbar{border-radius:14px;}
+.tile,.app-row,.wfday{border-radius:14px;}
 .tile{border-color:rgba(var(--r-rgb),0.22);}
 .app-row{border-color:rgba(var(--r-rgb),0.18);}
 .app-row:hover{transform:translateX(4px) translateY(0);}
 .wp-thumb.sel{border-color:var(--r);box-shadow:0 0 0 2px rgba(var(--r-rgb),0.25);}
 
+
+/* ═══ v59 — AGENDA OUTLOOK ═══ */
+#calView{container-type:inline-size;--ag:#6db6ff;--ag-f:rgba(43,124,211,.24);font-size:14px;}
+:root.light #calView{--ag:#1b62ad;--ag-f:rgba(43,124,211,.14);}
+#agendaList{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--bor) transparent;}
+#agendaList ul{list-style:none;margin:0;padding:0;}
+#agendaList h4{font-size:13px;font-weight:800;color:var(--ag);margin:12px 0 2px;}
+#agendaList h4:first-child{margin-top:0;}
+#agendaList h4::first-letter,.ag-une strong::first-letter{text-transform:uppercase;}
+.ag-vues{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.ag-vues button,.ag-nav button,.ag-pied button{font:700 13px var(--font);color:var(--txt);background:none;border:1px solid var(--bor);border-radius:16px;min-height:32px;padding:0 13px;cursor:pointer;}
+.ag-vues button:hover,.ag-nav button:hover,.ag-pied button:hover{border-color:var(--r);}
+.ag-vues [aria-pressed=true]{background:rgba(var(--r-rgb),.28);border-color:var(--r);}
+.ag-jour{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;}
+.ag-une{background:var(--ag-f);border:1px solid rgba(109,182,255,.3);border-radius:14px;padding:14px 16px;align-self:start;min-width:0;}
+.ag-une strong{display:block;color:var(--ag);font-size:14px;}
+.ag-une b{display:block;font-size:20px;line-height:1.25;margin:3px 0;overflow-wrap:anywhere;}
+.ag-une small{display:block;font-size:13px;color:var(--mut);margin-top:8px;}
+.ag-prog{height:7px;border-radius:4px;background:rgba(109,182,255,.2);margin-top:12px;overflow:hidden;}
+.ag-prog i{display:block;height:100%;background:var(--ag);}
+.ag-v{display:inline-flex;align-items:center;min-height:32px;padding:0 13px;border-radius:10px;background:#2b6fc0;color:#fff;font-size:13px;font-weight:800;text-decoration:none;flex:none;}
+.ag-une .ag-v{margin-top:12px;min-height:38px;}
+.ag-v:hover{background:#215a9f;}
+.ag-l{display:flex;align-items:center;gap:11px;padding:8px 2px;border-top:1px solid rgba(var(--r-rgb),.14);}
+.ag-l:first-child{border-top:0;}
+.ag-h{flex:none;min-width:98px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.ag-l>i{flex:none;width:4px;height:28px;border-radius:2px;background:var(--ag);}
+.ag-t{flex:1;min-width:0;}
+.ag-t b,.ag-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ag-t small,.ag-i{font-size:13px;color:var(--mut);}
+.ag-l.prov>i{background:#FFD200;}
+.ag-l.absent>i{background:#a885d8;}
+.ag-l.cours{background:var(--ag-f);border-radius:8px;}
+.ag-l.fini,.ag-e.fini{opacity:.55;}
+.ag-l.libre{color:#6fd3a0;}
+.ag-l.libre>i{background:#50be87;}
+:root.light .ag-l.libre{color:#0a6e31;}
+.ag-nav{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700;}
+.ag-sem{display:grid;gap:8px;}
+.ag-col{background:rgba(255,255,255,.05);border-radius:12px;padding:10px;min-width:0;}
+:root.light .ag-col{background:rgba(0,0,0,.04);}
+.ag-col{display:grid;grid-template-columns:62px minmax(0,1fr);column-gap:10px;padding:8px 10px;}
+.ag-col>*{grid-column:2;}
+#agendaList .ag-col h4{grid-column:1;grid-row:1/span 9;margin:0;}
+.ag-col>:nth-child(2){margin-top:0;padding-top:0;}
+.ag-col>.ag-e:nth-child(2){padding-top:5px;}
+.ag-col.auj{background:var(--ag-f);}
+.ag-e{border-left:3px solid var(--ag);background:rgba(109,182,255,.12);border-radius:6px;padding:5px 8px;margin-top:6px;font-size:13px;font-weight:700;overflow-wrap:anywhere;}
+.ag-e small{display:block;font-size:12px;color:var(--mut);font-weight:600;}
+.ag-e.prov{border-left-color:#FFD200;}
+.ag-e.absent{border-left-color:#a885d8;}
+.ag-vide{color:var(--mut);font-size:13px;padding:6px 0;}
+.ag-msg{padding:14px 16px;border:1px solid var(--bor);border-radius:12px;}
+.ag-msg p{margin-bottom:10px;}
+.ag-err{font-size:13px;padding:8px 12px;margin-bottom:10px;border:1px solid var(--r);border-radius:10px;}
+.ag-pied{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;color:var(--mut);}
+@container (min-width:620px){
+  .ag-jour:not(.seul){grid-template-columns:minmax(0,5fr) minmax(0,7fr);}
+  .ag-sem{grid-template-columns:repeat(var(--n),minmax(0,1fr));}
+  .ag-col{display:block;padding:10px;}
+  #agendaList .ag-col h4{margin:0 0 6px;}
+}
+
+/* ═══ v59 — ACTUALITÉS ═══ */
+#newsView{container-type:inline-size;flex:1;min-height:0;display:flex;flex-direction:column;}
+.nw-puces{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;flex:none;}
+.nw-puces button{font:700 13px var(--font);color:var(--txt);background:none;border:1px solid var(--bor);border-radius:16px;min-height:32px;padding:0 13px;cursor:pointer;}
+.nw-puces button:hover{border-color:var(--r);}
+.nw-puces [aria-pressed=true]{background:rgba(var(--r-rgb),.28);border-color:var(--r);}
+.nw-corps{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--bor) transparent;display:grid;gap:14px;align-content:start;}
+.nw-corps a{color:inherit;text-decoration:none;}
+.nw-une{display:grid;gap:14px;align-items:center;align-self:start;min-width:0;}
+.nw-une img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block;background:var(--s2);}
+.nw-txt{display:block;min-width:0;}
+.nw-tag{display:block;font-size:13px;font-weight:800;color:var(--r);filter:brightness(1.25);}
+:root.light .nw-tag{filter:brightness(.8);}
+.nw-txt b{display:block;font-size:21px;line-height:1.25;margin:3px 0 5px;text-wrap:balance;overflow-wrap:anywhere;}
+.nw-txt small,.nw-corps li small{font-size:13px;color:var(--mut);}
+.nw-une:hover b,.nw-corps li a:hover span{text-decoration:underline;text-decoration-color:var(--r);text-underline-offset:3px;}
+.nw-corps ul{list-style:none;margin:0;padding:0;min-width:0;}
+.nw-corps li{border-top:1px solid rgba(var(--r-rgb),.16);}
+.nw-corps li:first-child{border-top:0;}
+.nw-corps li a{display:flex;gap:12px;align-items:baseline;padding:9px 2px;font-size:15px;line-height:1.35;font-weight:600;}
+.nw-corps li small{margin-left:auto;white-space:nowrap;flex:none;}
+.nw-vide{color:var(--mut);font-size:14px;padding:10px 0;}
+@container (min-width:460px){.nw-une:not(.sans-img){grid-template-columns:minmax(0,42%) minmax(0,1fr);}}
+@container (min-width:900px){
+  .nw-corps{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:26px;}
+  .nw-txt b{font-size:25px;}
+}
+/* Bandeau agrandi, lisible de loin */
+.news-ticker{height:44px;}
+.news-ticker-label{position:relative;z-index:1;font-size:12px;letter-spacing:1px;padding:0 16px;}
+.news-item{font-size:15px;color:var(--txt);text-decoration:none;padding:0 22px;}
+.news-item em{font-style:normal;font-size:13px;font-weight:800;color:var(--r);filter:brightness(1.25);margin-right:9px;}
+:root.light .news-item em{filter:brightness(.8);}
+.news-item:hover{text-decoration:underline;}
+.news-ctrl{position:static;flex:none;padding:0 10px;gap:6px;}
+.news-ctrl-btn{width:30px;height:30px;font-size:13px;background:var(--s2);}
+.news-ctrl-btn:disabled{opacity:.4;}
+.nw-flux{display:flex;align-items:center;gap:8px;border:1px solid var(--bor);border-radius:9px;padding:4px 6px 4px 12px;}
+.nw-flux label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer;font-size:14px;font-weight:700;}
+.nw-flux input{accent-color:var(--r);width:17px;height:17px;flex:none;}
+.nw-flux small{display:block;font-size:12px;color:var(--r);}
+.nw-champs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+.nw-champs .setting-inp{flex:1 1 200px;}
+#newsAjouts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+@media (prefers-reduced-motion:reduce){.news-ticker-track{animation:none!important;overflow-x:auto;}}
+
+/* ═══ v59 — FOND 3D ET RELIEF (voir /3d/majin-3d.js) ═══ */
+#maj3d{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:none;}
+body.scene3d #maj3d{display:block;}
+/* La scène remplace les fonds d'origine : les garder dessous coûterait pour rien. */
+body.scene3d .maj-aurora,body.scene3d .maj-starfield-wrap,body.scene3d .maj-gridlayer,body.scene3d .maj-wp-logo-layer{display:none;}
+/* Flouter une scène animée à chaque image coûterait cher : en 3D, les panneaux
+   sont plus opaques au lieu d'être dépolis. */
+body.scene3d{--maj-panel:linear-gradient(158deg,rgba(255,255,255,.07),transparent 50%),rgba(15,11,18,.82);--maj-blur:none;}
+:root.light body.scene3d{--maj-panel:linear-gradient(158deg,rgba(255,255,255,.7),transparent 50%),rgba(250,247,252,.84);}
+body.scene3d .dash-widget > .pan{background:transparent!important;box-shadow:none;}
+body.relief .dash-widget{box-shadow:0 18px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.09);transition:transform .22s ease-out,box-shadow .25s,border-color .25s;}
+:root.light body.relief .dash-widget{box-shadow:0 16px 40px rgba(90,60,110,.2),inset 0 1px 0 #fff;}
+body.relief .dash-widget.incline{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);box-shadow:0 26px 56px rgba(0,0,0,.6),0 0 30px rgba(var(--r-rgb),.2),inset 0 1px 0 rgba(255,255,255,.14);}
+body.relief-fort .dash-widget.incline{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(14px);box-shadow:0 34px 70px rgba(0,0,0,.68),0 0 40px rgba(var(--r-rgb),.26),inset 0 1px 0 rgba(255,255,255,.18);}
+:root.light body.relief .dash-widget.incline{box-shadow:0 28px 60px rgba(90,60,110,.3),inset 0 1px 0 #fff;}
+/* Reflet qui suit le pointeur, à la place du balayage lumineux. */
+body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!important;z-index:5;background:radial-gradient(420px circle at var(--lx,50%) var(--ly,0%),rgba(255,255,255,.08),transparent 70%);transition:opacity .25s;}
+.seg3d{display:flex;border:1px solid var(--bor);border-radius:10px;overflow:hidden;}
+.seg3d button{font:700 13px var(--font);color:var(--txt);background:none;border:0;min-height:36px;padding:0 16px;cursor:pointer;}
+.seg3d button+button{border-left:1px solid var(--bor);}
+.seg3d [aria-pressed=true]{background:var(--r);color:#fff;}
+@media (prefers-reduced-motion:reduce){body.relief .dash-widget{transition:none;}}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
 </head>
@@ -1454,6 +1559,9 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
     setTimeout(function(){s.classList.add('splash-gone');},5200);
   })();
 </script>
+
+<!-- FOND 3D — remplace les couches ci-dessous quand il est actif -->
+<canvas id="maj3d" aria-hidden="true"></canvas>
 
 <!-- FOND NEXUS — logos animés (CSS pur) + aurora + étoiles + grille -->
 <div id="wpLogoLayer" class="maj-wp-logo-layer" aria-hidden="true">
@@ -1663,6 +1771,21 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
 <!-- ===== ACCUEIL ===== -->
 <div class="content dashboard-grid" id="tab-home" style="display:grid;">
 
+  <!-- ACTUALITÉS — À LA UNE -->
+  <div class="dash-widget col-12 row-4" id="dw-news" data-wid="news">
+    <div class="drag-handle" title="Déplacer">⠿</div>
+    <div class="resize-handle"></div>
+    <div class="pan" style="border:none;display:flex;flex-direction:column;background:transparent;">
+      <div class="pan-title">
+        <i class="ti ti-news"></i>
+        <span class="pan-title-editable" ondblclick="editHeader(this,'hdr_news')" id="hdr_news_display">À la une</span>
+        <button class="btn-ghost" style="margin-left:auto;font-size:11px;padding:3px 10px;" onclick="refreshNewsNow()" title="Actualiser les actualités"><i class="ti ti-refresh"></i></button>
+        <button class="btn-ghost" style="font-size:11px;padding:3px 10px;" onclick="goToNewsSettings()"><i class="ti ti-settings"></i> Réglages</button>
+      </div>
+      <div id="newsView"></div>
+    </div>
+  </div>
+
   <!-- MÉTÉO -->
   <div class="dash-widget col-4" id="dw-weather" data-wid="weather">
     <div class="drag-handle" title="Déplacer">⠿</div>
@@ -1694,7 +1817,7 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
        plutôt que de fusionner son code, car ses classes CSS génériques
        (.tab, .view, .panel, .empty, .toolbar) entreraient en collision
        frontale avec celles de MAJIN. -->
-  <div class="dash-widget col-8 row-2" id="dw-taf" data-wid="taf">
+  <div class="dash-widget col-8 row-7" id="dw-taf" data-wid="taf">
     <div class="drag-handle" title="Déplacer">⠿</div>
     <div class="resize-handle"></div>
     <div class="pan" style="border:none;min-height:430px;display:flex;flex-direction:column;background:transparent;">
@@ -1714,13 +1837,13 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
   </div>
 
   <!-- CALENDRIER -->
-  <div class="dash-widget col-4" id="dw-cal" data-wid="cal">
+  <div class="dash-widget col-4 row-6" id="dw-cal" data-wid="cal">
     <div class="drag-handle" title="Déplacer">⠿</div>
     <div class="resize-handle"></div>
     <div class="pan" style="border:none;min-height:220px;display:flex;flex-direction:column;background:transparent;">
       <div class="pan-title">
-        <i class="ti ti-calendar-event" style="color:#ea4335;"></i>
-        <span class="pan-title-editable" ondblclick="editHeader(this,'hdr_cal')" id="hdr_cal_display">Google Agenda</span>
+        <i class="ti ti-calendar-event" style="color:#4a9be8;"></i>
+        <span class="pan-title-editable" ondblclick="editHeader(this,'hdr_cal')" id="hdr_cal_display">Agenda Outlook</span>
         <button class="btn-ghost" style="margin-left:auto;font-size:11px;padding:3px 10px;" onclick="goToCalendarSettings()">
           <i class="ti ti-settings"></i> Réglages
         </button>
@@ -2089,34 +2212,17 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
   <!-- CALENDRIER -->
   <div class="pan" style="margin-bottom:14px;" id="calSettingsPan">
     <div class="pan-title">
-      <i class="ti ti-calendar-event" style="color:#ea4335;"></i>
-      Google Agenda — Configuration
-      <button class="btn-sm gmg" style="margin-left:auto;font-size:11px;padding:4px 12px;" onclick="openCalendarCfg()">
-        <i class="ti ti-settings"></i> Config
-      </button>
-      <button class="btn-ghost" style="font-size:11px;padding:4px 10px;" onclick="openUrl('https://calendar.google.com')" title="Ouvrir Google Agenda">
-        <i class="ti ti-external-link"></i> Ouvrir
-      </button>
+      <i class="ti ti-calendar-event" style="color:#4a9be8;"></i>
+      Agenda Outlook
+      <button class="btn-ghost" style="margin-left:auto;font-size:11px;padding:4px 12px;" onclick="openCalendarCfg()"><i class="ti ti-help"></i> Où trouver le lien ?</button>
     </div>
     <div class="setting-row">
-      <div class="setting-lbl">URL iframe Google :</div>
-      <input class="setting-inp" id="calIframeUrl" placeholder="https://calendar.google.com/calendar/embed?src=..."/>
-      <button class="btn-sm gmg" onclick="saveCalIframe()"><i class="ti ti-check"></i> Valider</button>
+      <div class="setting-lbl">Lien ICS :</div>
+      <input class="setting-inp" id="calIcsUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics"/>
+      <button class="btn-sm" onclick="saveCalIcs()"><i class="ti ti-check"></i> Valider</button>
+      <button class="btn-ghost" onclick="oublierCalIcs()" title="Retirer l'agenda de MAJIN">Retirer</button>
     </div>
-    <div class="setting-row">
-      <div class="setting-lbl">URL ICS (Google/Outlook/iCloud…) :</div>
-      <input class="setting-inp" id="calIcsUrl" placeholder="https://...basic.ics ou webcal://..."/>
-      <button class="btn-sm gmg" onclick="saveCalIcs()"><i class="ti ti-check"></i> Valider</button>
-    </div>
-    <div class="setting-row">
-      <div class="setting-lbl">Affichage :</div>
-      <select class="setting-inp" id="calDisplayMode" onchange="saveCalMode()">
-        <option value="events">Événements manuels (exemple)</option>
-        <option value="iframe">Iframe Google Agenda (votre vrai calendrier)</option>
-        <option value="ics">Agenda ICS (vrais événements, sans connexion)</option>
-      </select>
-    </div>
-    <div class="setting-row"><div class="setting-lbl">Statut :</div><div class="setting-val" id="calStatus">Non configuré</div></div>
+    <div class="setting-row"><div class="setting-lbl">Statut :</div><div class="setting-val" id="calStatus">Aucun agenda relié</div></div>
   </div>
 
   <!-- MÉTÉO VILLES -->
@@ -2129,59 +2235,36 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
     </div>
   </div>
 
-  <!-- BANDEAU ACTU -->
-  <div class="pan" style="margin-bottom:14px;">
-    <div class="pan-title"><i class="ti ti-news"></i> Bandeau d'actualités</div>
-
-    <!-- Sélecteur prédéfini -->
+  <!-- ACTUALITÉS -->
+  <div class="pan" style="margin-bottom:14px;" id="newsSettingsPan">
+    <div class="pan-title"><i class="ti ti-news"></i> Actualités
+      <button class="btn-ghost" style="margin-left:auto;font-size:11px;padding:4px 12px;" onclick="document.getElementById('rssHelpModal').classList.add('open')"><i class="ti ti-help"></i> Trouver un flux</button>
+    </div>
+    <div class="setting-lbl" style="margin-bottom:7px;">Flux affichés :</div>
+    <div id="savedRssList" style="display:flex;flex-direction:column;gap:5px;"></div>
+    <div class="nw-champs">
+      <input class="setting-inp" id="newsUrlInp" type="url" placeholder="https://www.monsite.fr/rss.xml" aria-label="Adresse du flux"/>
+      <input class="setting-inp" id="newsNomInp" placeholder="Nom, ex. : Le Monde — Culture" aria-label="Nom du flux"/>
+      <button class="btn-sm" onclick="newsAjouterFlux()"><i class="ti ti-plus"></i> Ajouter</button>
+    </div>
+    <div id="newsAjouts"></div>
+    <div class="setting-row"><div class="setting-lbl">Statut :</div><div class="setting-val" id="newsStatus" style="color:var(--mut);">En attente…</div></div>
     <div class="setting-row">
-      <div class="setting-lbl">Source prédéfinie :</div>
-      <select class="setting-inp" id="newsSrcSelect" onchange="onNewsPresetChange()">
-        <option value="">— Choisir une source —</option>
-        <option value="lemonde">Le Monde</option>
-        <option value="bfmtv">BFM TV</option>
-        <option value="custom">✏️ URL personnalisée…</option>
-      </select>
+      <div class="setting-lbl">Titres sous la une :</div>
+      <select class="setting-inp" id="newsTitres" onchange="newsReglage({titres:+this.value})"><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>15</option></select>
     </div>
-
-    <!-- URL RSS manuelle — toujours visible et éditable -->
     <div class="setting-row">
-      <div class="setting-lbl" style="display:flex;align-items:center;gap:7px;">
-        URL flux RSS :
-        <button onclick="document.getElementById('rssHelpModal').classList.add('open')"
-          style="background:none;border:1.5px solid rgba(226,74,74,0.35);border-radius:6px;color:var(--r);cursor:pointer;width:22px;height:22px;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s;"
-          onmouseover="this.style.background='rgba(226,74,74,0.12)'" onmouseout="this.style.background='none'"
-          title="Mode d'emploi — flux RSS personnalisés">?</button>
-      </div>
-      <input class="setting-inp" id="newsCustomUrl" placeholder="https://www.monsite.fr/rss.xml" oninput="onCustomUrlInput()"/>
-      <button class="btn-sm" onclick="applyNewsSource()" title="Charger ce flux RSS">
-        <i class="ti ti-refresh"></i> Actualiser
-      </button>
-      <button class="btn-ghost" onclick="saveCurrentRssFeed()" title="Sauvegarder ce flux dans mes favoris" style="font-size:12px;padding:6px 12px;white-space:nowrap;">
-        <i class="ti ti-bookmark-plus"></i> Sauvegarder
-      </button>
+      <div class="setting-lbl">Actualiser :</div>
+      <select class="setting-inp" id="newsMinutes" onchange="newsReglage({minutes:+this.value})"><option value="5">Toutes les 5 minutes</option><option value="10">Toutes les 10 minutes</option><option value="15">Toutes les 15 minutes</option><option value="30">Toutes les 30 minutes</option><option value="60">Toutes les heures</option></select>
     </div>
-
-    <!-- Flux RSS sauvegardés -->
-    <div id="savedRssSection" style="margin-top:10px;display:none;">
-      <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--mut);text-transform:uppercase;margin-bottom:7px;">Mes flux sauvegardés</div>
-      <div id="savedRssList" style="display:flex;flex-direction:column;gap:5px;"></div>
-    </div>
-
-    <!-- Statut — toujours visible -->
-    <div class="setting-row" style="margin-top:10px;">
-      <div class="setting-lbl">Statut :</div>
-      <div class="setting-val" id="newsStatus" style="color:var(--mut);">En attente…</div>
-    </div>
-
     <div class="setting-row">
-      <div class="setting-lbl">Vitesse défilement :</div>
+      <div class="setting-lbl">Bandeau défilant :</div>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="newsBandeau" style="accent-color:var(--r);width:16px;height:16px;" onchange="toggleTicker(this.checked)"/><span style="font-size:13px;font-weight:700;">Afficher en bas de l'écran</span></label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-lbl">Vitesse du bandeau :</div>
       <input type="range" min="20" max="120" value="60" id="tickerSpeed" oninput="setTickerSpeed(this.value)" style="flex:1;"/>
-      <span id="tickerSpeedVal" style="color:var(--mut);min-width:40px;">60s</span>
-    </div>
-    <div class="setting-row">
-      <div class="setting-lbl">Affichage :</div>
-      <button class="btn-sm" onclick="toggleTicker()">Afficher / Masquer</button>
+      <span id="tickerSpeedVal" style="color:var(--mut);min-width:60px;">Normale</span>
     </div>
   </div>
   <!-- ÉCRAN DE VEILLE -->
@@ -2235,9 +2318,18 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
       </div>
     </div>
     <div class="setting-row">
+      <div class="setting-lbl">Profondeur 3D :</div>
+      <div class="seg3d" role="group" aria-label="Profondeur 3D"><button type="button" data-mode3d="plat">Plat</button><button type="button" data-mode3d="doux">Doux</button><button type="button" data-mode3d="immersif">Immersif</button></div>
+      <span id="etat3d" style="font-size:12px;color:var(--mut);"></span>
+    </div>
+    <div class="setting-row">
+      <div class="setting-lbl">Vignette TAF :</div>
+      <select class="setting-inp" id="tafThemeSel" onchange="tafReglerTheme(this.value)"><option value="dark">Sombre</option><option value="light">Claire</option><option value="majin">Comme MAJIN</option></select>
+    </div>
+    <div class="setting-row">
       <div class="setting-lbl">Fond d'écran :</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <div class="wp-thumb" style="background:#111;" onclick="clearWallpaper();this.classList.add('sel')" title="Aucun fond">🚫</div>
+        <div class="wp-thumb" style="background:#111;" onclick="clearWallpaper(true);this.classList.add('sel')" title="Aucun fond">🚫</div>
         <div class="wp-thumb" style="background:linear-gradient(160deg,#0a0509,#5a2030 55%,#2a1a4a);" onclick="setAnimatedWallpaper('nexus',this)" title="Nexus — aurore animée">🌌</div>
         <div class="wp-thumb" style="background:linear-gradient(135deg,#1a0a00,#ff6600);" onclick="setAnimatedWallpaper('dbz',this)" title="Dragon Ball Z — aura d'énergie">⚡</div>
         <div class="wp-thumb" style="background:linear-gradient(160deg,#030310,#8b0000);" onclick="setAnimatedWallpaper('avengers',this)" title="Avengers — étincelles">🛡️</div>
@@ -2247,13 +2339,13 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
       </div>
     </div>
     <div class="setting-row">
-      <div class="setting-lbl">Opacité fond :</div>
+      <div class="setting-lbl" title="Sans effet sur la scène 3D">Opacité (image, mode Plat) :</div>
       <input type="range" min="5" max="100" value="35" id="wpOpacity" oninput="setWallpaperOpacity(this.value)" style="flex:1;"/>
       <span id="wpOpacityVal" style="color:var(--mut);min-width:40px;">35%</span>
     </div>
     <div id="wpPreview" class="setting-row" style="display:none;background:var(--s2);border-radius:8px;padding:8px;margin-top:6px;">
       <span id="wpPreviewLabel" style="font-size:12px;color:var(--mut);">Fond actif</span>
-      <button class="btn-ghost" onclick="clearWallpaper()" style="margin-left:auto;font-size:11px;">Supprimer</button>
+      <button class="btn-ghost" onclick="clearWallpaper(true)" style="margin-left:auto;font-size:11px;">Supprimer</button>
     </div>
   </div>
 
@@ -2267,10 +2359,10 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
 </button>
 
 <div class="news-ticker" id="newsTicker">
-  <div class="news-ticker-label">📰 ACTU</div>
+  <div class="news-ticker-label">ACTU</div>
   <div style="flex:1;overflow:hidden;">
     <div class="news-ticker-track" id="tickerTrack">
-      <span class="news-item" onclick="openUrl('https://www.lemonde.fr')">Chargement des actualités…</span>
+      <span class="news-item">Chargement des actualités…</span>
     </div>
   </div>
   <div class="news-ctrl">
@@ -2329,23 +2421,15 @@ body.dash-editing .dash-widget,body.dash-editing-pro .dash-widget,body.dash-edit
 
 <div class="modal" id="calModal">
   <div class="modal-box wide">
-    <div class="modal-title"><i class="ti ti-calendar-event" style="color:#ea4335;margin-right:8px;"></i> Configurer mon agenda<button class="modal-close" onclick="closeModal('calModal')">✕</button></div>
-    <div class="info-box g" style="margin-bottom:12px;">
-      <strong style="color:var(--txt);">Option recommandée — Lien ICS (vrais événements, pas d'iframe) :</strong><br>
-      <span style="color:#34a853;font-weight:800;">Google :</span> calendar.google.com → ⚙️ Paramètres → votre calendrier → "Intégrer le calendrier" → copiez l'<strong style="color:var(--txt);">"Adresse secrète au format iCal"</strong><br>
-      <span style="color:#34a853;font-weight:800;">Outlook :</span> outlook.com → Calendrier → Partager → "Publier un calendrier" → copiez le lien <strong style="color:var(--txt);">ICS</strong><br>
-      <span style="color:#34a853;font-weight:800;">iCloud :</span> icloud.com/calendar → ⋯ sur le calendrier → "Calendrier public" → copiez le lien (commence par webcal://)<br>
-      Collez ensuite ce lien dans Paramètres → Agenda → "URL ICS" → Valider, puis choisissez "Agenda ICS" dans le mode d'affichage.
+    <div class="modal-title"><i class="ti ti-calendar-event" style="color:#4a9be8;margin-right:8px;"></i> Relier l'agenda Outlook<button class="modal-close" onclick="closeModal('calModal')">✕</button></div>
+    <div class="info-box g" style="margin-bottom:16px;line-height:1.8;">
+      <strong style="color:var(--txt);">1.</strong> Dans Outlook sur le web : Paramètres, Calendrier, Calendriers partagés.<br>
+      <strong style="color:var(--txt);">2.</strong> « Publier un calendrier » : choisissez votre calendrier et « Peut afficher tous les détails », puis Publier.<br>
+      <strong style="color:var(--txt);">3.</strong> Copiez le lien <strong style="color:var(--txt);">ICS</strong> et collez-le dans Paramètres, Agenda Outlook.<br><br>
+      Avec « Peut afficher les titres et les lieux », MAJIN montre l'agenda mais pas le bouton Rejoindre : le lien Teams se trouve dans les détails. Toute personne qui a ce lien peut lire l'agenda, gardez-le pour vous.
     </div>
-    <div class="info-box g" style="margin-bottom:16px;">
-      <strong style="color:var(--txt);">Alternative — Iframe Google Agenda :</strong><br>
-      <span style="color:#34a853;font-weight:800;">1.</span> <a href="#" onclick="openUrl('https://calendar.google.com');return false;" style="color:#34a853;">calendar.google.com ↗</a> → ⚙️ Paramètres → votre calendrier<br>
-      <span style="color:#34a853;font-weight:800;">2.</span> Section <strong style="color:var(--txt);">"Intégrer le calendrier"</strong> → copiez l'URL src de l'iframe<br>
-      <span style="color:#34a853;font-weight:800;">3.</span> Collez dans Paramètres → Agenda → URL iframe → Valider<br>
-      <span style="color:#34a853;font-weight:800;">4.</span> Sélectionnez "Iframe" dans le mode d'affichage
-    </div>
-    <div style="display:flex;gap:8px;margin-top:4px;">
-      <button class="btn-sm gmg" onclick="openUrl('https://calendar.google.com')"><i class="ti ti-external-link"></i> Ouvrir Google Agenda</button>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-sm" onclick="openUrl('https://outlook.office.com/calendar/options/calendar/SharedCalendars')"><i class="ti ti-external-link"></i> Ouvrir Outlook</button>
       <button class="btn-ghost" onclick="closeModal('calModal')">Fermer</button>
     </div>
   </div>
@@ -3417,6 +3501,8 @@ function applyTheme(){
   document.documentElement.classList.toggle('light',isLight);
   const knob=document.getElementById('themeKnob');
   if(knob)knob.textContent=isLight?'☀️':'🌙';
+  window.MAJIN3D?.couleurs();
+  if(typeof tafEnvoyerTheme==='function')tafEnvoyerTheme();
 }
 
 // ===== DASHBOARD DRAG & RESIZE =====
@@ -3429,7 +3515,7 @@ let dashLayout=JSON.parse(localStorage.getItem('majin_dash_layout')||'null')||nu
 let dashLayoutPro=JSON.parse(localStorage.getItem('majin_dash_layout_pro')||'null')||null;
 let dashLayoutMedia=JSON.parse(localStorage.getItem('majin_dash_layout_media')||'null')||null;
 
-const DEFAULT_LAYOUT_HOME={'weather':{col:4,row:0},'cal':{col:4,row:0},'taf':{col:8,row:2},'ai':{col:4,row:0}};
+const DEFAULT_LAYOUT_HOME={'news':{col:12,row:4},'weather':{col:4,row:0},'cal':{col:4,row:0},'taf':{col:8,row:2},'ai':{col:4,row:0}};
 const DEFAULT_LAYOUT={'perso-sante':{col:4,row:0},'perso-services':{col:4,row:0},'perso-reseaux':{col:4,row:0},'perso-ecommerce':{col:4,row:0},'perso-sport':{col:4,row:0},'perso-addcat':{col:4,row:0}};
 const DEFAULT_LAYOUT_PRO={'pro-m365':{col:8,row:0},'pro-collab':{col:4,row:0},'pro-transport':{col:8,row:0}};
 const DEFAULT_LAYOUT_MEDIA={'media-spotify':{col:4,row:0},'media-ia':{col:4,row:0}};
@@ -4078,9 +4164,8 @@ if(!mediaApps.spotify)mediaApps.spotify=DEFAULT_MEDIA.spotify;
 let cities=JSON.parse(localStorage.getItem('majin_cities')||'["Toulouse"]');
 let currentCityIdx=0;
 let apiKey=localStorage.getItem('majin_api_key')||'';
-let calIframeUrl=localStorage.getItem('majin_cal_iframe')||'';
-let calMode=localStorage.getItem('majin_cal_mode')||'events';
 let calIcsUrl=localStorage.getItem('majin_cal_ics')||'';
+if(/^https:\/\/(calendar|www)\.google\./i.test(calIcsUrl))calIcsUrl='';   // agenda Google abandonné en v59
 let calIcsEvents=null;      // événements parsés en mémoire (cache de session)
 let calIcsLoading=false;
 let calIcsError='';
@@ -4096,7 +4181,6 @@ let editingList=null,editingIdx=null;
 let waveFx='bars';
 let editingHdrId=null;
 let headers=JSON.parse(localStorage.getItem('majin_headers')||'{}');
-let newsVisible=true;
 // catLabels — doit être déclaré AVANT renderPerso()
 let catLabels=JSON.parse(localStorage.getItem('majin_cat_labels')||'{}');
 let editingCatKey=null;
@@ -5090,6 +5174,7 @@ function setSpeaking(v){
   document.getElementById('wdot').style.animation=v?'blink .4s infinite':'blink 2.5s infinite';
   document.getElementById('wstxt').textContent=v?'En écoute':'En veille';
   setSpeakingLogoSync(v);
+  window.MAJIN3D?.parle(v);
 }
 
 // ===== SYNTHÈSE VOCALE — voix féminine =====
@@ -5308,348 +5393,460 @@ function renderCitySettingsList(){const el=document.getElementById('cityList');i
 function addCity(){const v=document.getElementById('newCityInp').value.trim();if(!v)return;cities.push(v);saveCities();document.getElementById('newCityInp').value='';renderCitySettingsList();}
 
 // ===== CALENDRIER =====
-function renderCalView(){
-  const el=document.getElementById('calView');if(!el)return;
-  if(calMode==='iframe'&&calIframeUrl){
-    // Iframe redesigné avec toolbar et header stylé
-    el.innerHTML=`
-      <div class="cal-shell" style="flex:1;">
-        <iframe src="${calIframeUrl}&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=0&showCalendars=0&mode=AGENDA" allowfullscreen style="height:260px;"></iframe>
-        <div class="cal-shell-toolbar">
-          <button class="cal-tool-btn" onclick="openUrl('https://calendar.google.com')"><i class="ti ti-external-link"></i> Ouvrir</button>
-          <button class="cal-tool-btn" onclick="changeCalMode('AGENDA')">Agenda</button>
-          <button class="cal-tool-btn" onclick="changeCalMode('WEEK')">Semaine</button>
-          <button class="cal-tool-btn" onclick="changeCalMode('MONTH')">Mois</button>
-          <button class="cal-tool-btn" style="margin-left:auto;" onclick="openCalendarCfg()">⚙️ Config</button>
-        </div>
-      </div>`;
-  } else if(calMode==='ics'){
-    renderIcsAgenda(el);
-  } else {
-    el.innerHTML=`
-      <div id="agendaList">
-        <div class="ev ev-now"><div class="ev-time">09:30</div><div><div class="ev-name">Réunion équipe</div><div class="ev-sub">Meet · 45 min</div></div></div>
-        <div class="ev"><div class="ev-time">12:00</div><div><div class="ev-name">Déjeuner client</div><div class="ev-sub">Le Capitol</div></div></div>
-        <div class="ev"><div class="ev-time">15:00</div><div><div class="ev-name">Revue projet</div><div class="ev-sub">Drive · Q2</div></div></div>
-        <div class="ev"><div class="ev-time">18:30</div><div><div class="ev-name">Sport</div><div class="ev-sub">L'Équipe · Match</div></div></div>
-      </div>
-      <div style="margin-top:10px;padding:8px 12px;background:rgba(52,168,83,0.08);border:1px solid rgba(52,168,83,0.3);border-radius:8px;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:8px;">
-        <i class="ti ti-info-circle" style="color:#34a853;"></i>
-        <span>Configurez votre vrai agenda → <a href="#" onclick="openCalendarCfg();return false;" style="color:#34a853;">Config ↗</a></span>
-      </div>`;
-  }
-}
-function changeCalMode(mode){
-  if(!calIframeUrl)return;
-  const base=calIframeUrl.split('&mode=')[0].split('?mode=')[0];
-  const newUrl=base+(base.includes('?')?'&':'?')+'mode='+mode;
-  const iframe=document.querySelector('#calView iframe');if(iframe)iframe.src=newUrl+'&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=0&showCalendars=0';
-}
-function openCalendarCfg(){document.getElementById('calModal').classList.add('open');}
+// Agenda Outlook professionnel, lu par son lien ICS publié (lecture seule).
+// Trois vues : Aujourd'hui, Semaine, Liste. Le choix reste propre à la machine.
+const CAL_VUES={jour:"Aujourd'hui",semaine:'Semaine',liste:'Liste'};
+const CAL_JOURNEE=[9,18];        // plage où l'on signale les créneaux libres
+const CAL_LIBRE_MIN=30;          // minutes : en dessous, un trou n'est pas un créneau
+let calVue=CAL_VUES[localStorage.getItem('majin_cal_vue')]?localStorage.getItem('majin_cal_vue'):'jour';
+let calSemaine=0;                // décalage en semaines dans la vue Semaine
 
-// Le mode ICS se règle dans Paramètres, pas dans la modale de l'agenda Google
-// intégré. On y conduit directement, champ mis en évidence : chercher soi-même
-// le bon panneau dans une page de réglages longue est une corvée inutile.
 function ouvrirReglagesAgenda(){
-  const onglet = document.querySelector('.tab[onclick*="cfg"]');
-  if(onglet && typeof swTab === 'function') swTab(onglet, 'cfg');
-  setTimeout(() => {
-    const pan = document.getElementById('calSettingsPan');
-    const champ = document.getElementById('calIcsUrl');
-    if(pan) pan.scrollIntoView({ behavior:'smooth', block:'center' });
-    if(champ){
-      champ.focus();
-      // Halo passager : sans lui, on arrive sur un panneau de six champs sans
-      // savoir lequel on est venu modifier.
-      champ.style.transition = 'box-shadow .3s';
-      champ.style.boxShadow = '0 0 0 3px rgba(226,74,74,.45)';
-      setTimeout(() => { champ.style.boxShadow = ''; }, 1800);
-    }
-  }, 150);
-}
-function saveCalIframe(){
-  const url=document.getElementById('calIframeUrl').value.trim();if(!url)return alert('Collez l\'URL iframe.');
-  calIframeUrl=url;localStorage.setItem('majin_cal_iframe',url);
-  calMode='iframe';localStorage.setItem('majin_cal_mode','iframe');
-  document.getElementById('calDisplayMode').value='iframe';
-  document.getElementById('calStatus').textContent='Iframe configurée ✓';
-  renderCalView();closeModal('calModal');
-}
-function saveCalIcs(){
-  const url=document.getElementById('calIcsUrl').value.trim();if(!url)return alert('Collez le lien ICS.');
-  calIcsUrl=url;localStorage.setItem('majin_cal_ics',url);
-  calMode='ics';localStorage.setItem('majin_cal_mode','ics');
-  document.getElementById('calDisplayMode').value='ics';
-  document.getElementById('calStatus').textContent='Agenda ICS configuré ✓';
-  calIcsEvents=null;calIcsError='';calIcsFromCache=false;calIcsCacheAt=0;
-  renderCalView();closeModal('calModal');
-  updateTabBadge();
-  loadIcsCalendar(true);
-}
-function saveCalMode(){
-  calMode=document.getElementById('calDisplayMode').value;localStorage.setItem('majin_cal_mode',calMode);
-  renderCalView();
-  updateTabBadge();
-  if(calMode==='ics'&&calIcsUrl&&!calIcsEvents)loadIcsCalendar(false);
-}
-function goToCalendarSettings(){
-  const cfgTab=[...document.querySelectorAll('.tab')].find(t=>t.textContent.includes('Param'));
-  if(cfgTab)swTab(cfgTab,'cfg');
+  const onglet=document.querySelector('.tab[onclick*="cfg"]');
+  if(onglet&&typeof swTab==='function')swTab(onglet,'cfg');
   setTimeout(()=>{
     const pan=document.getElementById('calSettingsPan');
-    if(pan)pan.scrollIntoView({behavior:'smooth',block:'start'});
-  },120);
+    const champ=document.getElementById('calIcsUrl');
+    if(pan)pan.scrollIntoView({behavior:'smooth',block:'center'});
+    if(champ){
+      champ.focus({preventScroll:true});
+      // Halo passager : il montre quel champ on est venu modifier.
+      champ.style.transition='box-shadow .3s';
+      champ.style.boxShadow='0 0 0 3px rgba(226,74,74,.45)';
+      setTimeout(()=>{champ.style.boxShadow='';},1800);
+    }
+  },150);
 }
-function connectGoogleCal(){const email=document.getElementById('gmailAccount')?.value.trim()||'';if(email)localStorage.setItem('majin_gmail',email);openUrl('https://calendar.google.com');}
+function goToCalendarSettings(){ouvrirReglagesAgenda();}
+function openCalendarCfg(){document.getElementById('calModal').classList.add('open');}
 
-// ===== AGENDA ICS — parsing RFC5545 minimal (sans dépendance externe) =====
+// Outlook donne deux liens, HTML et ICS, qui ne diffèrent que par l'extension :
+// on accepte les deux. webcal:// est le même lien, prévu pour les logiciels.
+function calNormaliserLien(v){
+  return String(v||'').trim().replace(/^webcal:\/\//i,'https://')
+    .replace(/^(https:\/\/outlook\.(?:office365|office|live)\.com\/.*\/calendar)\.html(\?.*)?$/i,'$1.ics');
+}
+function calEstGoogle(u){return /^https:\/\/(calendar|www)\.google\.com\//i.test(u||'');}
+function calStatut(txt,ok){
+  const el=document.getElementById('calStatus');
+  if(el){el.textContent=txt;el.style.color=ok===false?'var(--r)':ok?'#3aaf6e':'var(--mut)';}
+}
+function saveCalIcs(){
+  const champ=document.getElementById('calIcsUrl');
+  const url=calNormaliserLien(champ.value);
+  if(!/^https:\/\//i.test(url)){calStatut('Collez le lien ICS complet, qui commence par https:// ou webcal://',false);return;}
+  if(calEstGoogle(url)){calStatut('Ce lien est un agenda Google. Collez le lien ICS publié par Outlook.',false);return;}
+  champ.value=url;
+  calIcsUrl=url;localStorage.setItem('majin_cal_ics',url);
+  calReinitialiser();
+  calStatut('Lecture de l\'agenda…');
+  loadIcsCalendar(true);
+}
+function oublierCalIcs(){
+  calIcsUrl='';localStorage.removeItem('majin_cal_ics');
+  const champ=document.getElementById('calIcsUrl');if(champ)champ.value='';
+  calReinitialiser();calStatut('Aucun agenda relié');
+}
+function calReinitialiser(){
+  localStorage.removeItem('majin_cal_ics_cache');
+  calIcsEvents=null;calIcsError='';calIcsFromCache=false;calIcsCacheAt=0;
+  renderCalView();updateTabBadge();
+}
+// Appelée quand le lien change sur une autre machine synchronisée.
+function loadCalendar(){
+  calIcsUrl=localStorage.getItem('majin_cal_ics')||'';
+  if(calEstGoogle(calIcsUrl))calIcsUrl='';
+  const champ=document.getElementById('calIcsUrl');if(champ)champ.value=calIcsUrl;
+  calReinitialiser();loadIcsCalendar(true);
+}
 
+// ===== AGENDA ICS — lecture RFC 5545 (sans dépendance externe) =====
+// Les heures sont gardées « murales » : un nombre de ms UTC portant l'heure
+// écrite dans le fichier, plus son fuseau. Les répétitions se calculent sur ces
+// heures murales, et chaque occurrence n'est convertie en vraie date qu'à la
+// fin. Une réunion de 10 h reste ainsi à 10 h au changement d'heure.
 function icsEscapeHtml(s){
-  return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function icsUnescapeText(s){
-  return (s||'').replace(/\\n/gi,' ').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');
+  return (s||'').replace(/\\([nN,;\\])/g,(m,c)=>c==='n'||c==='N'?'\n':c);
 }
 function icsUnfold(text){
-  return text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').reduce((lines,line)=>{
-    if(/^[ \t]/.test(line)&&lines.length){lines[lines.length-1]+=line.slice(1);}
-    else{lines.push(line);}
-    return lines;
-  },[]);
-}
-function icsParseDateValue(value,params){
-  if(!value)return null;
-  params=params||{};
-  if(params.VALUE==='DATE'||/^\d{8}$/.test(value)){
-    const y=+value.slice(0,4),m=+value.slice(4,6)-1,d=+value.slice(6,8);
-    return {date:new Date(y,m,d),allDay:true};
-  }
-  const m=value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
-  if(!m)return null;
-  const [,y,mo,d,h,mi,s,z]=m;
-  if(z)return {date:new Date(Date.UTC(+y,+mo-1,+d,+h,+mi,+s)),allDay:false};
-  // Sans 'Z' : traité en heure locale du navigateur (limitation connue, pas de table TZID)
-  return {date:new Date(+y,+mo-1,+d,+h,+mi,+s),allDay:false};
+  return text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n');
 }
 function icsParseLine(line){
-  const i=line.indexOf(':');if(i===-1)return null;
-  const left=line.slice(0,i),value=line.slice(i+1);
-  const parts=left.split(';');
-  const key=parts[0].toUpperCase();
+  // Le « : » séparateur est le premier hors guillemets : TZID="(UTC+01:00) Paris"
+  let q=false,i=0;
+  for(;i<line.length;i++){const c=line[i];if(c==='"')q=!q;else if(c===':'&&!q)break;}
+  if(i>=line.length)return null;
+  const parts=line.slice(0,i).match(/(?:[^;"]|"[^"]*")+/g)||[];
+  if(!parts.length)return null;
   const params={};
-  for(let j=1;j<parts.length;j++){
-    const eq=parts[j].indexOf('=');if(eq===-1)continue;
-    params[parts[j].slice(0,eq).toUpperCase()]=parts[j].slice(eq+1);
-  }
-  return {key,value,params};
+  parts.slice(1).forEach(p=>{const e=p.indexOf('=');if(e>0)params[p.slice(0,e).toUpperCase()]=p.slice(e+1).replace(/^"|"$/g,'');});
+  return {key:parts[0].toUpperCase(),value:line.slice(i+1),params};
 }
+function icsMurale(d){return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds());}
+function icsLocale(w){const d=new Date(w);return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds());}
+
+// Décalage d'un fuseau IANA à un instant donné, via le moteur du navigateur.
+const _icsFmt={};
+function icsDecalageIana(tz,utc){
+  if(!(tz in _icsFmt)){
+    try{_icsFmt[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});}
+    catch{_icsFmt[tz]=null;}
+  }
+  if(!_icsFmt[tz])return null;
+  const p={};_icsFmt[tz].formatToParts(new Date(utc)).forEach(x=>{p[x.type]=+x.value;});
+  return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-utc;
+}
+// Heure murale → vraie date. Outlook nomme ses fuseaux à la façon de Windows
+// (« Romance Standard Time ») mais joint leurs règles dans le fichier : on les
+// applique telles quelles, sans table de correspondance à entretenir.
+function icsVersDate(w,tz,zones){
+  if(!tz)return icsLocale(w);
+  if(tz==='UTC')return new Date(w);
+  const regles=zones&&zones[tz];
+  if(regles&&regles.length){
+    let choix=null,quand=-Infinity;
+    const an=new Date(w).getUTCFullYear(),memo=regles.memo||(regles.memo={});
+    // Les deux bascules annuelles, calculées une fois par année et par fuseau.
+    if(!memo[an]){
+      memo[an]=[];
+      regles.forEach(r=>{
+        memo[an].push([r.debut,r]);
+        if(r.rrule)icsOccurrences(r.debut,r.rrule,Date.UTC(an-1,0,1),Date.UTC(an+1,0,1)).forEach(x=>memo[an].push([x,r]));
+      });
+    }
+    memo[an].forEach(([x,r])=>{if(x<=w&&x>quand){quand=x;choix=r;}});
+    return new Date(w-(choix||regles[0]).decalage);
+  }
+  const o=icsDecalageIana(tz,w);
+  if(o===null)return icsLocale(w);
+  const o2=icsDecalageIana(tz,w-o);
+  return new Date(w-o2);
+}
+function icsParseDateValue(value,params,zones){
+  if(!value)return null;
+  params=params||{};
+  const m=String(value).trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+  if(!m)return null;
+  const allDay=!m[4];
+  const wall=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  const tz=allDay?'':m[7]?'UTC':(params.TZID||'');
+  return {wall,tz,allDay,date:icsVersDate(wall,tz,zones)};
+}
+function icsDuree(v){
+  const m=String(v||'').match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if(!m)return null;
+  return (m[1]==='-'?-1:1)*((+(m[2]||0)*7+ +(m[3]||0))*86400+ +(m[4]||0)*3600+ +(m[5]||0)*60+ +(m[6]||0))*1000;
+}
+const ICS_VISIO=/https:\/\/(?:teams\.(?:microsoft|live)\.com\/(?:l\/meetup-join|meet)\/|[\w.-]*zoom\.us\/j\/|[\w.-]+\.webex\.com\/|meet\.google\.com\/)[^\s<>"'\\)\]]+/i;
+
 function parseICS(text){
-  const lines=icsUnfold(text);
-  const events=[];let cur=null;
-  for(const raw of lines){
-    const line=raw.trim();
-    if(line==='BEGIN:VEVENT'){cur={};continue;}
-    if(line==='END:VEVENT'){if(cur)events.push(cur);cur=null;continue;}
-    if(!cur)continue;
-    const p=icsParseLine(line);if(!p)continue;
-    if(p.key==='DTSTART')cur.dtstart=icsParseDateValue(p.value,p.params);
-    else if(p.key==='DTEND')cur.dtend=icsParseDateValue(p.value,p.params);
-    else if(p.key==='SUMMARY')cur.summary=icsUnescapeText(p.value);
-    else if(p.key==='LOCATION')cur.location=icsUnescapeText(p.value);
-    else if(p.key==='RRULE')cur.rrule=p.value;
-    else if(p.key==='EXDATE'){(cur.exdates=cur.exdates||[]).push(icsParseDateValue(p.value,p.params));}
-    else if(p.key==='UID')cur.uid=p.value;
-  }
-  return events;
+  const lignes=icsUnfold(text).map(l=>icsParseLine(l)).filter(Boolean);
+  // 1er passage : les fuseaux, qui peuvent être déclarés après les événements.
+  const zones={};let zone=null,regle=null;
+  const dec=v=>{const m=String(v).match(/^([+-])(\d{2})(\d{2})/);return m?(m[1]==='-'?-1:1)*(+m[2]*60+ +m[3])*60000:0;};
+  lignes.forEach(p=>{
+    const v=p.value.trim();
+    if(p.key==='BEGIN'&&v==='VTIMEZONE')zone={id:'',regles:[]};
+    else if(p.key==='END'&&v==='VTIMEZONE'){if(zone&&zone.id)zones[zone.id]=zone.regles;zone=null;}
+    else if(!zone)return;
+    else if(p.key==='TZID')zone.id=v;
+    else if(p.key==='BEGIN')regle={debut:0,decalage:0,rrule:''};
+    else if(p.key==='END'){if(regle)zone.regles.push(regle);regle=null;}
+    else if(regle&&p.key==='DTSTART'){const d=icsParseDateValue(v);if(d)regle.debut=d.wall;}
+    else if(regle&&p.key==='TZOFFSETTO')regle.decalage=dec(v);
+    else if(regle&&p.key==='RRULE')regle.rrule=v;
+  });
+  // 2e passage : les événements.
+  const events=[];let cur=null,sous=0;
+  lignes.forEach(p=>{
+    const v=p.value.trim();
+    if(p.key==='BEGIN'){if(v==='VEVENT'){cur={zones,exdates:[]};sous=0;}else if(cur)sous++;return;}
+    if(p.key==='END'){if(v==='VEVENT'){if(cur&&cur.dtstart)events.push(cur);cur=null;}else if(cur)sous--;return;}
+    if(!cur||sous)return;      // une alarme a sa propre description
+    switch(p.key){
+      case 'DTSTART':cur.dtstart=icsParseDateValue(v,p.params,zones);break;
+      case 'DTEND':cur.dtend=icsParseDateValue(v,p.params,zones);break;
+      case 'DURATION':cur.duree=icsDuree(v);break;
+      case 'SUMMARY':cur.summary=icsUnescapeText(v).replace(/\s+/g,' ');break;
+      case 'LOCATION':cur.location=icsUnescapeText(v).replace(/\s+/g,' ');break;
+      case 'DESCRIPTION':cur.description=icsUnescapeText(v);break;
+      case 'X-MICROSOFT-SKYPETEAMSMEETINGURL':cur.visio=v;break;
+      case 'RRULE':cur.rrule=v;break;
+      case 'EXDATE':v.split(',').forEach(x=>{const d=icsParseDateValue(x,p.params,zones);if(d)cur.exdates.push(d);});break;
+      case 'RECURRENCE-ID':cur.recId=icsParseDateValue(v,p.params,zones);break;
+      case 'UID':cur.uid=v;break;
+      case 'STATUS':cur.status=v.toUpperCase();break;
+      case 'TRANSP':cur.transp=v.toUpperCase();break;
+      case 'X-MICROSOFT-CDO-BUSYSTATUS':cur.busy=v.toUpperCase();break;
+    }
+  });
+  // Une occurrence déplacée ou annulée arrive comme un événement à part, qui
+  // désigne celle qu'il remplace : on la retire de sa série.
+  const series={};
+  events.forEach(e=>{if(e.uid&&e.rrule&&!e.recId)series[e.uid]=e;});
+  events.forEach(e=>{const s=e.recId&&series[e.uid];if(s)s.exdates.push(e.recId);});
+  return events.filter(e=>{
+    const lien=(e.visio||'').match(ICS_VISIO)||(e.location||'').match(ICS_VISIO)||(e.description||'').match(ICS_VISIO);
+    e.visio=lien?lien[0]:'';delete e.description;
+    return e.status!=='CANCELLED'&&!/^(annulée?|cancel+ed)\s*:/i.test(e.summary||'');
+  });
 }
+
 const ICS_DAY_MAP={SU:0,MO:1,TU:2,WE:3,TH:4,FR:5,SA:6};
 function icsParseRRule(rrule){
   const out={};
-  rrule.split(';').forEach(part=>{const [k,v]=part.split('=');if(k)out[k.toUpperCase()]=v;});
+  rrule.split(';').forEach(part=>{const [k,v]=part.split('=');if(k&&v)out[k.trim().toUpperCase()]=v.trim();});
+  return out;
+}
+// Dates murales d'une règle de répétition, entre min et max.
+function icsOccurrences(debut,rrule,min,max,finUtc){
+  const J=86400000,r=icsParseRRule(rrule),freq=r.FREQ;
+  const pas=Math.max(1,parseInt(r.INTERVAL||'1',10)||1);
+  const count=r.COUNT?parseInt(r.COUNT,10):Infinity;
+  const nums=v=>v?v.split(',').map(Number).filter(n=>!isNaN(n)):null;
+  const jours=r.BYDAY?r.BYDAY.split(',').map(x=>{const m=x.match(/^([+-]?\d+)?([A-Z]{2})$/);return m?{n:+(m[1]||0),j:ICS_DAY_MAP[m[2]]}:null;}).filter(Boolean):null;
+  const mois=nums(r.BYMONTH),quant=nums(r.BYMONTHDAY),pos=nums(r.BYSETPOS);
+  const wkst=ICS_DAY_MAP[r.WKST]??1;
+  const d0=new Date(debut),h=debut-Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth(),d0.getUTCDate());
+  const A=d0.getUTCFullYear(),M=d0.getUTCMonth(),Q=d0.getUTCDate();
+  const jourDe=t=>new Date(t).getUTCDay();
+  const duMois=(a,m)=>{
+    const nb=new Date(Date.UTC(a,m+1,0)).getUTCDate(),res=[];
+    if(quant)quant.forEach(q=>{const k=q<0?nb+q+1:q;if(k>=1&&k<=nb&&(!jours||jours.some(x=>x.j===jourDe(Date.UTC(a,m,k)))))res.push(Date.UTC(a,m,k));});
+    else if(jours)jours.forEach(x=>{
+      const l=[];for(let k=1;k<=nb;k++){const t=Date.UTC(a,m,k);if(jourDe(t)===x.j)l.push(t);}
+      if(!x.n)res.push(...l);else{const t=l[x.n>0?x.n-1:l.length+x.n];if(t!==undefined)res.push(t);}
+    });
+    else if(Q<=nb)res.push(Date.UTC(a,m,Q));
+    return res;
+  };
+  const out=[];let n=0;
+  for(let i=0;i<20000;i++){
+    let base,c=[];
+    if(freq==='DAILY'){
+      base=debut-h+i*pas*J;const d=new Date(base);
+      if((!jours||jours.some(x=>x.j===d.getUTCDay()))&&(!mois||mois.includes(d.getUTCMonth()+1))&&(!quant||quant.includes(d.getUTCDate())))c=[base];
+    }else if(freq==='WEEKLY'){
+      base=debut-h-((d0.getUTCDay()-wkst+7)%7)*J+i*pas*7*J;
+      c=(jours?jours.map(x=>x.j):[d0.getUTCDay()]).map(j=>base+((j-wkst+7)%7)*J);
+      if(mois)c=c.filter(t=>mois.includes(new Date(t).getUTCMonth()+1));
+    }else if(freq==='MONTHLY'){
+      base=Date.UTC(A,M+i*pas,1);const d=new Date(base);
+      if(!mois||mois.includes(d.getUTCMonth()+1))c=duMois(d.getUTCFullYear(),d.getUTCMonth());
+    }else if(freq==='YEARLY'){
+      base=Date.UTC(A+i*pas,0,1);
+      // Sans précision, un 29 février tombe le 1er mars les années courtes.
+      if(!mois&&!quant&&!jours)c=[Date.UTC(A+i*pas,M,Q)];
+      else (mois||[M+1]).forEach(m=>c.push(...duMois(A+i*pas,m-1)));
+    }else return [debut].filter(t=>t>=min&&t<=max);
+    if(base>max)break;
+    c=[...new Set(c)].sort((a,b)=>a-b);
+    if(pos)c=pos.map(p=>c[p>0?p-1:c.length+p]).filter(t=>t!==undefined).sort((a,b)=>a-b);
+    for(const t of c){
+      const o=t+h;
+      if(o<debut)continue;
+      if(finUtc&&finUtc(o))return out;
+      if(++n>count)return out;
+      if(o>max)return out;
+      if(o>=min)out.push(o);
+    }
+  }
   return out;
 }
 function icsExpandEvent(ev,rangeStart,rangeEnd){
   if(!ev||!ev.dtstart)return [];
-  const durationMs=ev.dtend?(ev.dtend.date-ev.dtstart.date):(ev.dtstart.allDay?86400000:3600000);
-  const exTimes=new Set((ev.exdates||[]).filter(Boolean).map(e=>e.date.getTime()));
-  const occurrences=[];
-
-  if(!ev.rrule){
-    if(ev.dtstart.date<=rangeEnd&&(ev.dtstart.date.getTime()+durationMs)>=rangeStart&&!exTimes.has(ev.dtstart.date.getTime())){
-      occurrences.push({start:ev.dtstart.date,end:new Date(ev.dtstart.date.getTime()+durationMs),allDay:ev.dtstart.allDay});
-    }
-    return occurrences;
+  const s=ev.dtstart,allDay=!!s.allDay,J=86400000;
+  // Les rappels maison ne fournissent qu'une date locale.
+  const wall=s.wall!==undefined?s.wall:icsMurale(s.date),tz=s.tz||'';
+  const conv=w=>allDay?icsLocale(w):icsVersDate(w,tz,ev.zones);
+  const duree=ev.dtend?Math.max(0,allDay&&ev.dtend.wall!==undefined?ev.dtend.wall-wall:ev.dtend.date-s.date):ev.duree!=null?ev.duree:allDay?J:0;
+  const fin=d=>{
+    if(!allDay)return new Date(d.getTime()+duree);
+    const f=new Date(d);f.setDate(f.getDate()+Math.max(1,Math.round(duree/J)));return f;
+  };
+  let murales=[wall];
+  if(ev.rrule){
+    const u=icsParseRRule(ev.rrule).UNTIL,lim=u?icsParseDateValue(u,{}):null;
+    const passe=!lim?null:lim.tz==='UTC'?w=>conv(w)>lim.date:w=>w>(lim.allDay?lim.wall+J-1:lim.wall);
+    murales=icsOccurrences(wall,ev.rrule,icsMurale(rangeStart)-duree-2*J,icsMurale(rangeEnd)+2*J,passe);
   }
-
-  const r=icsParseRRule(ev.rrule);
-  const freq=r.FREQ;
-  const interval=parseInt(r.INTERVAL||'1',10)||1;
-  const count=r.COUNT?parseInt(r.COUNT,10):null;
-  const until=r.UNTIL?icsParseDateValue(r.UNTIL,{}).date:null;
-  const byday=r.BYDAY?r.BYDAY.split(',').map(d=>ICS_DAY_MAP[d.slice(-2)]).filter(d=>d!==undefined):null;
-
-  let cursor=new Date(ev.dtstart.date);
-  let n=0,safety=0;
-  while(safety++<2000){
-    if(count!==null&&n>=count)break;
-    if(until&&cursor>until)break;
-    if(cursor>rangeEnd)break;
-
-    if(freq==='WEEKLY'&&byday&&byday.length){
-      const weekStart=new Date(cursor);weekStart.setDate(weekStart.getDate()-weekStart.getDay());
-      for(const wd of byday){
-        if(count!==null&&n>=count)break;
-        const occ=new Date(weekStart);occ.setDate(weekStart.getDate()+wd);
-        occ.setHours(ev.dtstart.date.getHours(),ev.dtstart.date.getMinutes(),ev.dtstart.date.getSeconds(),0);
-        if(occ<ev.dtstart.date)continue;
-        if(until&&occ>until)continue;
-        n++;
-        if(!exTimes.has(occ.getTime())&&occ<=rangeEnd&&(occ.getTime()+durationMs)>=rangeStart){
-          occurrences.push({start:occ,end:new Date(occ.getTime()+durationMs),allDay:ev.dtstart.allDay});
-        }
-      }
-      cursor.setDate(cursor.getDate()+7*interval);
-      continue;
-    }
-
-    n++;
-    if(!exTimes.has(cursor.getTime())&&cursor<=rangeEnd&&(cursor.getTime()+durationMs)>=rangeStart){
-      occurrences.push({start:new Date(cursor),end:new Date(cursor.getTime()+durationMs),allDay:ev.dtstart.allDay});
-    }
-
-    if(freq==='DAILY')cursor.setDate(cursor.getDate()+interval);
-    else if(freq==='WEEKLY')cursor.setDate(cursor.getDate()+7*interval);
-    else if(freq==='MONTHLY')cursor.setMonth(cursor.getMonth()+interval);
-    else if(freq==='YEARLY')cursor.setFullYear(cursor.getFullYear()+interval);
-    else break; // FREQ non supportée → on s'arrête plutôt que boucler
-  }
-  return occurrences;
+  const exclus=new Set(),joursExclus=new Set();
+  (ev.exdates||[]).filter(Boolean).forEach(e=>{if(e.allDay&&!allDay)joursExclus.add(new Date(e.wall).toISOString().slice(0,10));else exclus.add(e.date.getTime());});
+  return murales.filter(w=>!joursExclus.has(new Date(w).toISOString().slice(0,10)))
+    .map(conv).filter(d=>!exclus.has(d.getTime()))
+    .map(d=>({start:d,end:fin(d),allDay}))
+    .filter(o=>o.start<=rangeEnd&&(o.end>rangeStart||+o.start>=+rangeStart));
+}
+function icsEntre(events,debut,fin){
+  const all=[];
+  (events||[]).forEach(ev=>icsExpandEvent(ev,debut,fin).forEach(occ=>all.push(Object.assign(occ,{
+    summary:ev.summary||'(Sans titre)',location:ev.location||'',visio:ev.visio||'',
+    provisoire:ev.status==='TENTATIVE'||ev.busy==='TENTATIVE',
+    absent:ev.busy==='OOF',
+    libre:ev.busy?ev.busy==='FREE':ev.transp==='TRANSPARENT'
+  }))));
+  return all.sort((a,b)=>a.start-b.start||a.end-b.end);
 }
 function getUpcomingIcsAgenda(events,daysAhead,maxItems){
-  daysAhead=daysAhead||10;maxItems=maxItems||15;
-  const now=new Date();
-  const rangeStart=new Date(now);rangeStart.setHours(0,0,0,0);
-  const rangeEnd=new Date(rangeStart);rangeEnd.setDate(rangeEnd.getDate()+daysAhead);
-  let all=[];
-  (events||[]).forEach(ev=>{
-    icsExpandEvent(ev,rangeStart,rangeEnd).forEach(occ=>{
-      all.push(Object.assign(occ,{summary:ev.summary||'(Sans titre)',location:ev.location||''}));
-    });
-  });
-  all.sort((a,b)=>a.start-b.start);
-  all=all.filter(o=>o.end>=now);
-  return all.slice(0,maxItems);
+  const now=new Date(),debut=new Date(now);debut.setHours(0,0,0,0);
+  const fin=new Date(debut);fin.setDate(fin.getDate()+(daysAhead||10));
+  return icsEntre(events,debut,fin).filter(o=>o.end>=now).slice(0,maxItems||15);
 }
+
 async function loadIcsCalendar(force){
-  if(!calIcsUrl)return;
-  if(calIcsLoading)return;
+  if(!calIcsUrl||calIcsLoading)return;
+  const lien=calIcsUrl;
   calIcsLoading=true;calIcsError='';
-  if(calMode==='ics')renderCalView();
+  renderCalView();
   try{
-    const res=await fetch('/api/majin/ics-proxy?url='+encodeURIComponent(calIcsUrl),{cache:'no-store'});
+    const res=await fetch('/api/majin/ics-proxy?url='+encodeURIComponent(lien),{cache:'no-store'});
     if(!res.ok){
-      const corps=await res.text().catch(()=>'');
-      // Un 404 sur le proxy signifie presque toujours que la fonction
-      // Cloudflare functions/api/ics-proxy.js n'est plus déployée.
-      const indice=res.status===404
-        ? ' — la fonction /api/majin/ics-proxy ne répond pas. Vérifiez que functions/api/majin/ics-proxy.js est bien dans le dépôt.'
-        : '';
-      throw new Error('Proxy ICS : erreur '+res.status+indice+(corps&&corps.length<160?' ('+corps.trim()+')':''));
+      const d=await res.json().catch(()=>null);
+      throw new Error(d&&d.error?d.error:'Le relais de l\'agenda a répondu '+res.status+'.');
     }
     const text=await res.text();
-    if(!/BEGIN:VCALENDAR/i.test(text)){
-      throw new Error("La réponse n'est pas un flux ICS. L'URL pointe peut-être vers une page HTML plutôt que vers le fichier .ics.");
-    }
+    if(!/BEGIN:VCALENDAR/i.test(text))throw new Error('La réponse n\'est pas un agenda. Reprenez le lien ICS dans Outlook.');
+    if(lien!==calIcsUrl)return;           // lien changé pendant la lecture
     calIcsEvents=parseICS(text);
-    calIcsFromCache=false;
+    calIcsFromCache=false;calIcsCacheAt=Date.now();
+    calStatut('Agenda relié, '+calIcsEvents.length+' événement'+(calIcsEvents.length>1?'s':'')+' lu'+(calIcsEvents.length>1?'s':''),true);
     try{localStorage.setItem('majin_cal_ics_cache',JSON.stringify({fetchedAt:Date.now(),raw:text}));}catch{}
   }catch(err){
-    calIcsError=(err&&err.message)||'Erreur de chargement du calendrier.';
-    // Le cache dépanne l'affichage, il ne doit pas masquer la panne.
+    if(lien!==calIcsUrl)return;
+    calIcsError=(err&&err.message)||'Agenda illisible.';
+    calStatut(calIcsError,false);
     try{
       const cached=JSON.parse(localStorage.getItem('majin_cal_ics_cache')||'null');
       if(cached&&cached.raw&&!calIcsEvents){
-        calIcsEvents=parseICS(cached.raw);
-        calIcsFromCache=true;
-        calIcsCacheAt=cached.fetchedAt||0;
+        calIcsEvents=parseICS(cached.raw);calIcsFromCache=true;calIcsCacheAt=cached.fetchedAt||0;
       }
     }catch{}
   }finally{
     calIcsLoading=false;
-    if(calMode==='ics')renderCalView();
-    updateTabBadge();
+    renderCalView();updateTabBadge();
+    if(lien!==calIcsUrl)loadIcsCalendar(true);
   }
 }
-function renderIcsAgenda(el){
-  if(!calIcsUrl){
-    el.innerHTML=`
-      <div style="padding:8px 12px;background:rgba(226,74,74,0.08);border:1px solid rgba(226,74,74,0.3);border-radius:8px;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:8px;">
-        <i class="ti ti-info-circle" style="color:var(--r);"></i>
-        <span>Aucun lien ICS configuré → <a href="#" onclick="ouvrirReglagesAgenda();return false;" style="color:var(--r);">Config ↗</a></span>
-      </div>`;
-    return;
-  }
-  if(calIcsLoading&&!calIcsEvents){
-    el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--mut);font-size:12px;">Chargement de l'agenda…</div>`;
-    return;
-  }
-  if(calIcsError&&!calIcsEvents){
-    el.innerHTML=`
-      <div style="padding:8px 12px;background:rgba(226,74,74,0.08);border:1px solid rgba(226,74,74,0.3);border-radius:8px;font-size:12px;color:var(--mut);">
-        <i class="ti ti-alert-triangle" style="color:var(--r);"></i> ${icsEscapeHtml(calIcsError)}
-        <div style="margin-top:6px;"><button class="btn-ghost" style="font-size:11px;padding:3px 10px;" onclick="loadIcsCalendar(true)">Réessayer</button></div>
-      </div>`;
-    return;
-  }
 
-  const agenda=getUpcomingIcsAgenda(calIcsEvents||[]);
-  const today=new Date();today.setHours(0,0,0,0);
-  const tomorrow=new Date(today);tomorrow.setDate(tomorrow.getDate()+1);
-  const now=new Date();
-
-  let lastDayKey='',rows='';
-  agenda.forEach(o=>{
-    const dayKey=o.start.toDateString();
-    if(dayKey!==lastDayKey){
-      lastDayKey=dayKey;
-      const d0=new Date(o.start);d0.setHours(0,0,0,0);
-      let label;
-      if(d0.getTime()===today.getTime())label="Aujourd'hui";
-      else if(d0.getTime()===tomorrow.getTime())label='Demain';
-      else label=o.start.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'});
-      rows+=`<div style="font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--r);margin:10px 0 4px;">${label}</div>`;
-    }
-    const isNow=o.start<=now&&o.end>=now;
-    const time=o.allDay?'Journée':o.start.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    rows+=`<div class="ev${isNow?' ev-now':''}"><div class="ev-time">${time}</div><div><div class="ev-name">${icsEscapeHtml(o.summary)}</div>${o.location?`<div class="ev-sub">${icsEscapeHtml(o.location)}</div>`:''}</div></div>`;
+// ── Affichage ───────────────────────────────────────────────────────────────
+const calHeure=d=>d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+function calDuree(ms){
+  const m=Math.max(1,Math.ceil(ms/60000));
+  return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');
+}
+function calJourLabel(d){
+  const a=new Date();a.setHours(0,0,0,0);const b=new Date(d);b.setHours(0,0,0,0);
+  const n=Math.round((b-a)/86400000);
+  return n===0?"Aujourd'hui":n===1?'Demain':d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+function calLigne(o,now){
+  const cls=[o.end<=now&&!o.allDay?'fini':'',o.provisoire?'prov':'',o.absent?'absent':'',o.start<=now&&o.end>now&&!o.allDay?'cours':''].join(' ');
+  const lieu=/^https?:/i.test(o.location)?'':o.location;
+  const info=[lieu,o.provisoire?'Provisoire':'',o.absent?'Absence':''].filter(Boolean).join(' · ');
+  return `<li class="ag-l ${cls}"><span class="ag-h">${o.allDay?'Journée':calHeure(o.start)+' à '+calHeure(o.end)}</span><i></i>
+    <span class="ag-t"><b>${icsEscapeHtml(o.summary)}</b>${info?`<small>${icsEscapeHtml(info)}</small>`:''}</span>
+    ${o.visio&&o.end>now?`<a class="ag-v" href="${icsEscapeHtml(o.visio)}" target="_blank" rel="noopener">Rejoindre</a>`:''}</li>`;
+}
+function calVueJour(now){
+  const d0=new Date(now);d0.setHours(0,0,0,0);const d1=new Date(d0);d1.setDate(d1.getDate()+1);
+  const jour=icsEntre(calIcsEvents,d0,new Date(+d1-1));
+  const prises=jour.filter(o=>!o.allDay);
+  const cours=prises.filter(o=>o.start<=now&&o.end>now&&!o.libre).pop()||prises.filter(o=>o.start<=now&&o.end>now).pop();
+  const suite=getUpcomingIcsAgenda(calIcsEvents,15,200).filter(o=>!o.allDay&&o.start>now);
+  const vedette=cours||suite[0];
+  let carte='';
+  if(vedette){
+    const apres=suite.find(o=>o!==vedette&&o.start>=vedette.start&&(o.start-vedette.start||o.summary!==vedette.summary));
+    const auj=vedette.start<d1;
+    const titre=cours?'En cours, encore '+calDuree(cours.end-now):auj?'Dans '+calDuree(vedette.start-now):calJourLabel(vedette.start);
+    const pct=cours?Math.round((now-cours.start)/(cours.end-cours.start)*100):0;
+    const lieu=/^https?:/i.test(vedette.location)?'':vedette.location;
+    carte=`<div class="ag-une${cours?' cours':''}"><strong>${titre}</strong><b>${icsEscapeHtml(vedette.summary)}</b>
+      <span>${calHeure(vedette.start)} à ${calHeure(vedette.end)}${lieu?', '+icsEscapeHtml(lieu):''}</span>
+      ${cours?`<div class="ag-prog"><i style="width:${pct}%"></i></div>`:''}
+      ${apres?`<small>Ensuite : ${icsEscapeHtml(apres.summary)}, ${apres.start<d1?'':calJourLabel(apres.start).toLowerCase()+' '}${calHeure(apres.start)}</small>`:''}
+      ${vedette.visio?`<a class="ag-v" href="${icsEscapeHtml(vedette.visio)}" target="_blank" rel="noopener">${/teams\./i.test(vedette.visio)?'Rejoindre sur Teams':'Rejoindre la visio'}</a>`:''}</div>`;
+  }
+  // Créneaux libres : les trous entre deux réunions dans la journée de travail.
+  const h=n=>{const d=new Date(d0);d.setHours(n);return d;};
+  const lignes=jour.map(o=>({t:o.allDay?-1:+o.start,html:calLigne(o,now)}));
+  const ouvre=d0.getDay()>0&&d0.getDay()<6&&!jour.some(o=>o.allDay&&o.absent);
+  if(ouvre){
+    let curseur=Math.max(+h(CAL_JOURNEE[0]),Math.ceil(+now/300000)*300000);
+    const fin=+h(CAL_JOURNEE[1]);
+    prises.filter(o=>!o.libre).concat([{start:new Date(fin),end:new Date(fin)}]).forEach(o=>{
+      const a=Math.min(+o.start,fin);
+      if(a-curseur>=CAL_LIBRE_MIN*60000)lignes.push({t:curseur,html:`<li class="ag-l libre"><span class="ag-h">${calHeure(new Date(curseur))} à ${calHeure(new Date(a))}</span><i></i><span class="ag-t">Créneau libre</span><span class="ag-i">${calDuree(a-curseur)}</span></li>`});
+      curseur=Math.max(curseur,+o.end);
+    });
+  }
+  lignes.sort((a,b)=>a.t-b.t);
+  const liste=lignes.length?`<ul>${lignes.map(l=>l.html).join('')}</ul>`:'<p class="ag-vide">Rien de prévu aujourd\'hui.</p>';
+  return `<div class="ag-jour${carte?'':' seul'}">${carte}${liste}</div>`;
+}
+function calVueSemaine(now){
+  const lundi=new Date(now);lundi.setHours(0,0,0,0);
+  const j=lundi.getDay();
+  // Le week-end, la semaine utile est la suivante.
+  lundi.setDate(lundi.getDate()+(j===0?1:j===6?2:1-j)+calSemaine*7);
+  const fin=new Date(lundi);fin.setDate(fin.getDate()+7);
+  const ev=icsEntre(calIcsEvents,lundi,new Date(+fin-1));
+  const cols=[];
+  for(let i=0;i<7;i++){
+    const a=new Date(lundi);a.setDate(a.getDate()+i);const b=new Date(a);b.setDate(b.getDate()+1);
+    const du=ev.filter(o=>o.start<b&&(o.end>a||+o.start===+a));
+    if(i>4&&!du.length)continue;
+    cols.push(`<div class="ag-col${a.toDateString()===now.toDateString()?' auj':''}"><h4>${a.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}</h4>${du.map(o=>`<div class="ag-e${o.end<=now?' fini':''}${o.provisoire?' prov':''}${o.absent?' absent':''}" title="${icsEscapeHtml(o.summary+(o.location?' — '+o.location:''))}"><small>${o.allDay?'Journée':calHeure(o.start)}</small>${icsEscapeHtml(o.summary)}</div>`).join('')||'<p class="ag-vide">Libre</p>'}</div>`);
+  }
+  const ven=new Date(lundi);ven.setDate(ven.getDate()+4);
+  const f=d=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+  return `<div class="ag-nav"><button type="button" onclick="calDecaler(-1)" aria-label="Semaine précédente">‹</button><span>${f(lundi)} au ${f(ven)}</span><button type="button" onclick="calDecaler(1)" aria-label="Semaine suivante">›</button>${calSemaine?'<button type="button" onclick="calDecaler(0)">Cette semaine</button>':''}</div><div class="ag-sem" style="--n:${cols.length}">${cols.join('')}</div>`;
+}
+function calVueListe(now){
+  let jour='',html='';
+  getUpcomingIcsAgenda(calIcsEvents,30,40).forEach(o=>{
+    const d=o.start<now?now:o.start,k=d.toDateString();
+    if(k!==jour){html+=(jour?'</ul>':'')+`<h4>${calJourLabel(d)}</h4><ul>`;jour=k;}
+    html+=calLigne(o,now);
   });
-  if(!rows)rows=`<div style="padding:16px;text-align:center;color:var(--mut);font-size:12px;">Aucun événement à venir 🎉</div>`;
-
-  // Une panne réseau doit rester lisible même si d'anciens événements
-  // s'affichent : sinon un agenda vide passe pour un agenda à jour.
-  let alerte='';
-  if(calIcsError){
-    const age=calIcsCacheAt?Math.round((Date.now()-calIcsCacheAt)/60000):0;
-    const ageTxt=calIcsFromCache&&age
-      ? ` Affichage issu du cache (${age<60?age+' min':Math.round(age/60)+' h'}).`
-      : '';
-    alerte=`
-      <div style="margin-bottom:8px;padding:8px 12px;background:rgba(226,74,74,0.10);border:1px solid rgba(226,74,74,0.32);border-radius:8px;font-size:11.5px;color:var(--txt);line-height:1.55;">
-        <i class="ti ti-alert-triangle" style="color:var(--r);"></i>
-        ${icsEscapeHtml(calIcsError)}${ageTxt}
-        <button class="btn-ghost" style="margin-left:6px;font-size:10.5px;padding:2px 9px;" onclick="loadIcsCalendar(true)">Réessayer</button>
-      </div>`;
-  }
-
-  el.innerHTML=`
-    ${alerte}
-    <div id="agendaList" style="flex:1;min-height:0;overflow-y:auto;">${rows}</div>
-    <div style="margin-top:8px;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mut);">
-      <i class="ti ti-refresh" style="cursor:pointer;" onclick="loadIcsCalendar(true)" title="Actualiser"></i>
-      <span>Agenda ICS · ${agenda.length} événement${agenda.length>1?'s':''}${calIcsFromCache?' · hors ligne':''}</span>
-      <a href="#" onclick="ouvrirReglagesAgenda();return false;" style="margin-left:auto;color:var(--ai);">⚙️ Config</a>
-    </div>`;
+  return html?html+'</ul>':'<p class="ag-vide">Aucun événement dans les 30 prochains jours.</p>';
 }
+function calDecaler(n){calSemaine=n?calSemaine+n:0;renderCalView();}
+function setCalVue(v){
+  if(!CAL_VUES[v])return;
+  calVue=v;calSemaine=0;
+  try{localStorage.setItem('majin_cal_vue',v);}catch{}
+  renderCalView();
+}
+function renderCalView(){
+  const el=document.getElementById('calView');if(!el)return;
+  if(!calIcsUrl){
+    el.innerHTML=`<div class="ag-msg"><p>Reliez votre agenda Outlook : collez son lien ICS dans les paramètres.</p><button class="btn-sm" onclick="ouvrirReglagesAgenda()">Ajouter le lien</button> <button class="btn-ghost" onclick="openCalendarCfg()">Où le trouver ?</button></div>`;
+    return;
+  }
+  if(!calIcsEvents){
+    el.innerHTML=calIcsError
+      ?`<div class="ag-msg"><p>${icsEscapeHtml(calIcsError)}</p><button class="btn-sm" onclick="loadIcsCalendar(true)">Réessayer</button> <button class="btn-ghost" onclick="ouvrirReglagesAgenda()">Vérifier le lien</button></div>`
+      :'<div class="ag-msg"><p>Lecture de l\'agenda…</p></div>';
+    return;
+  }
+  const now=new Date(),liste=el.querySelector('#agendaList');
+  const haut=liste&&el.dataset.vue===calVue?liste.scrollTop:0;
+  const corps=calVue==='semaine'?calVueSemaine(now):calVue==='liste'?calVueListe(now):calVueJour(now);
+  const age=Math.round((Date.now()-calIcsCacheAt)/60000);
+  const lu=age<1?"lu à l'instant":age<60?`lu il y a ${age} min`:age<2880?`lu il y a ${Math.round(age/60)} h`:`lu il y a ${Math.round(age/1440)} jours`;
+  el.innerHTML=`<div class="ag-vues" role="group" aria-label="Vue de l'agenda">${Object.entries(CAL_VUES).map(([k,l])=>`<button type="button" aria-pressed="${k===calVue}" onclick="setCalVue('${k}')">${l}</button>`).join('')}</div>
+    ${calIcsError?`<div class="ag-err">${icsEscapeHtml(calIcsError)} Affichage de la dernière lecture.</div>`:''}
+    <div id="agendaList">${corps}</div>
+    <div class="ag-pied"><span>${calIcsLoading?'Actualisation…':lu}</span><button type="button" onclick="loadIcsCalendar(true)" title="Relire l'agenda"><i class="ti ti-refresh"></i> Actualiser</button></div>`;
+  el.dataset.vue=calVue;
+  if(haut)el.querySelector('#agendaList').scrollTop=haut;
+}
+// Le temps restant et la réunion en cours évoluent sans nouvelle lecture.
+setInterval(()=>{if(!document.hidden&&calIcsEvents){renderCalView();updateTabBadge();}},60000);
 
 function updateTabBadge(){
   const badge=document.getElementById('tabBadgePerso');
@@ -5659,7 +5856,7 @@ function updateTabBadge(){
   let title='';
 
   // 1) Agenda ICS — événement chronométré dans l'heure qui vient
-  if(calMode==='ics'&&calIcsUrl&&calIcsEvents){
+  if(calIcsUrl&&calIcsEvents){
     const agenda=getUpcomingIcsAgenda(calIcsEvents,2,50);
     const next=agenda.find(o=>!o.allDay&&o.start<=soon&&o.end>=now);
     if(next){
@@ -5682,8 +5879,8 @@ function updateTabBadge(){
   else{badge.style.display='none';}
 }
 renderCalView();
-if(calMode==='ics'&&calIcsUrl)loadIcsCalendar(false);
-setInterval(()=>{ if(!document.hidden&&calMode==='ics'&&calIcsUrl)loadIcsCalendar(false); },15*60*1000);
+if(calIcsUrl)loadIcsCalendar(false);
+setInterval(()=>{ if(!document.hidden&&calIcsUrl)loadIcsCalendar(false); },15*60*1000);
 setInterval(updateTabBadge,60*1000); // recalcule "dans l'heure" même sans nouveau fetch
 updateTabBadge();
 
@@ -5789,9 +5986,10 @@ function saveReminder(){
 function addReminderQuick(title,date){
   title=(title||'').trim();date=(date||'').trim();
   if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
-  reminders.push({id:'rem_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),title,date,type:'reminder'});
+  const id='rem_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+  reminders.push({id,title,date,type:'reminder'});
   saveRemindersStore();renderReminders();updateTabBadge();
-  if(typeof tafPost==='function')tafPost({type:'majin:add-task',sujet:title,echeance:date});
+  if(typeof tafPost==='function')tafPost({type:'majin:add-task',sujet:title,echeance:date,legacyId:'rem:'+id});
   return true;
 }
 function deleteReminder(id){
@@ -6251,7 +6449,9 @@ function editMediaCustomHeader(el,key){
   document.getElementById('hdrInput').value=el.textContent.trim();
   document.getElementById('hdrModal').classList.add('open');
 }
-function restoreHeaders(){Object.entries(headers).forEach(([id,val])=>{const el=document.getElementById(id+'_display');if(el)el.textContent=val;});}
+function restoreHeaders(){
+  if(/google/i.test(headers.hdr_cal||'')){delete headers.hdr_cal;localStorage.setItem('majin_headers',JSON.stringify(headers));}
+  Object.entries(headers).forEach(([id,val])=>{const el=document.getElementById(id+'_display');if(el)el.textContent=val;});}
 
 // ===== APPS RENDER =====
 function getPersoCats(){
@@ -7329,169 +7529,181 @@ async function refreshWeather(){
 // spin keyframe
 (()=>{const s=document.createElement('style');s.textContent='@keyframes spin{to{transform:rotate(360deg)}}';document.head.appendChild(s);})();
 
-// ===== BANDEAU ACTUALITÉS =====
-const NEWS_FEEDS={
-  lemonde:    {label:'Le Monde',    url:'https://www.lemonde.fr/rss/une.xml',           site:'https://www.lemonde.fr'},
-  bfmtv:      {label:'BFM TV',      url:'https://www.bfmtv.com/rss/news-0-606110.xml', site:'https://www.bfmtv.com'},
-};
-let newsItems=[],newsSrc='lemonde',tickerPaused=false;
+// ===== ACTUALITÉS =====
+// Tous les flux cochés sont lus ensemble, fusionnés et triés par date. La
+// vignette « À la une » et le bandeau montrent la même liste.
+const NEWS_AJOUT=[
+  {name:'Le Monde — À la une',url:'https://www.lemonde.fr/rss/une.xml'},
+  {name:'BFM TV — À la une',url:'https://www.bfmtv.com/rss/news-0-606110.xml'},
+];
+const NEWS_CFG_DEFAUT={masques:[],titres:6,minutes:5,bandeau:true};
+let newsCfg=newsLireCfg();
+let newsItems=[],newsTheme='',newsLecture=false,newsLuA=0,newsPannes=[],tickerPaused=false;
+function newsLireCfg(){
+  try{return Object.assign({},NEWS_CFG_DEFAUT,JSON.parse(localStorage.getItem('majin_news_cfg')||'{}'));}
+  catch{return Object.assign({},NEWS_CFG_DEFAUT);}
+}
+function newsEcrireCfg(champs){
+  Object.assign(newsCfg,champs);
+  localStorage.setItem('majin_news_cfg',JSON.stringify(newsCfg));
+}
 // Mise à jour de l'état pause visible par le handler visibilitychange
 function _applyTickerPause(paused){
-  tickerPaused = paused;
-  const track = document.getElementById('tickerTrack');
-  if(track) track.style.animationPlayState = paused ? 'paused' : 'running';
+  tickerPaused=paused;
+  const track=document.getElementById('tickerTrack');
+  if(track)track.style.animationPlayState=paused?'paused':'running';
 }
+// « France info — Faits divers » → source et thème
+function newsNom(name){
+  const p=String(name||'').split(/\s+[—–-]\s+/);
+  return p.length>1?{source:p[0],theme:p.slice(1).join(' — ')}:{source:p[0],theme:p[0]};
+}
+function newsUrlSure(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'';}
 
 function parseRssXml(xml){
   try{
     const doc=new DOMParser().parseFromString(xml,'text/xml');
-    return [...doc.querySelectorAll('item')].slice(0,18).map(it=>({
-      title:(it.querySelector('title')?.textContent||'').replace(/<!\[CDATA\[|\]\]>/g,'').trim(),
-      url:(it.querySelector('link')?.textContent||it.querySelector('guid')?.textContent||'').trim()
-    })).filter(it=>it.title&&it.title.length>3);
+    return [...doc.querySelectorAll('item,entry')].slice(0,20).map(it=>{
+      const enfants=[...it.children];
+      // Par nom exact : « media:title » ne doit pas passer pour le titre.
+      const un=n=>enfants.find(e=>e.nodeName.toLowerCase()===n);
+      const txt=(...noms)=>{for(const n of noms){const e=un(n);if(e&&e.textContent.trim())return e.textContent.trim();}return '';};
+      const lien=un('link'),alt=enfants.find(e=>e.nodeName==='link'&&e.getAttribute('rel')==='alternate')||lien;
+      const d=new Date(txt('pubdate','dc:date','published','updated')).getTime();
+      const html=txt('content:encoded','description','content','summary');
+      const media=[...it.getElementsByTagName('*')].find(e=>
+        (e.nodeName==='enclosure'&&/^image\//i.test(e.getAttribute('type')||''))||
+        (e.nodeName==='media:content'&&!/^(video|audio)/i.test(e.getAttribute('type')||e.getAttribute('medium')||''))||e.nodeName==='media:thumbnail');
+      const img=(media&&media.getAttribute('url'))||(html.match(/<img[^>]+src=["']([^"']+)/i)||[])[1]||'';
+      return {
+        title:newsTexteSimple(txt('title')),
+        url:newsUrlSure(alt&&alt.getAttribute('href'))||newsUrlSure(alt&&alt.textContent)||newsUrlSure(txt('guid','id')),
+        date:isNaN(d)?0:Math.min(d,Date.now()),
+        image:newsUrlSure(img.replace(/&amp;/g,'&')).replace(/^http:/i,'https:')
+      };
+    }).filter(it=>it.title.length>3);
   }catch(e){return [];}
 }
-
-async function fetchNews(src){
-  newsSrc=src||newsSrc||'lemonde';
-  localStorage.setItem('majin_news_src',newsSrc);
-  const selPreset=document.getElementById('newsSrcSelect');if(selPreset&&NEWS_FEEDS[newsSrc])selPreset.value=newsSrc;
-  const urlInp=document.getElementById('newsCustomUrl');if(urlInp&&NEWS_FEEDS[newsSrc])urlInp.value=NEWS_FEEDS[newsSrc].url;
-  const statusEl=document.getElementById('newsStatus');
-  const refBtn=document.getElementById('tickerRefreshBtn');
-  if(statusEl){statusEl.style.color='var(--ai)';statusEl.textContent='⏳ Chargement…';}
-  if(refBtn){refBtn.style.opacity='.4';refBtn.style.pointerEvents='none';}
-
-  const feed=NEWS_FEEDS[newsSrc]||NEWS_FEEDS.lemonde;
-  let loaded=false;
-
-  // ── Relais maison : notre propre domaine, sans quota ni tiers ──────
-  // Placé en tête parce que c'est le seul maillon dont nous maîtrisons la
-  // disponibilité. Les trois suivants restent en secours.
-  try{
-    const r=await fetch(`/api/majin/feed?url=${encodeURIComponent(feed.url)}`,{signal:AbortSignal.timeout(9000)});
-    if(r.ok){
-      const parsed=parseRssXml(await r.text());
-      if(parsed.length){newsItems=parsed.map(it=>({...it,url:it.url||feed.site}));loaded=true;}
-    }
-  }catch(e){}
-
-  // ── Proxy 2 : rss2json.com (JSON, soumis à quota) ──────────────────
-  if(!loaded)try{
-    const r=await fetch(`/api/majin/rss/api.json?rss_url=${encodeURIComponent(feed.url)}&count=20`,{signal:AbortSignal.timeout(9000)});
-    if(r.ok){
-      const d=await r.json();
-      if(d.status==='ok'&&d.items?.length>=1){
-        newsItems=d.items.slice(0,18).map(it=>({title:(it.title||'').trim(),url:it.link||feed.site})).filter(it=>it.title);
-        if(newsItems.length)loaded=true;
-      }
-    }
-  }catch(e){}
-
-  // ── Proxy 3 : allorigins.win (XML brut → parse manuel) ─────────────
-  if(!loaded){
-    try{
-      const r=await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(feed.url)}`,{signal:AbortSignal.timeout(9000)});
-      if(r.ok){
-        const d=await r.json();
-        if(d.contents){
-          const parsed=parseRssXml(d.contents);
-          if(parsed.length){newsItems=parsed.map(it=>({...it,url:it.url||feed.site}));loaded=true;}
-        }
-      }
-    }catch(e){}
-  }
-
-  // ── Proxy 4 : corsproxy.io (XML brut) ──────────────────────────────
-  if(!loaded){
-    try{
-      const r=await fetch(`https://corsproxy.io/?${encodeURIComponent(feed.url)}`,{signal:AbortSignal.timeout(9000)});
-      if(r.ok){
-        const xml=await r.text();
-        const parsed=parseRssXml(xml);
-        if(parsed.length){newsItems=parsed.map(it=>({...it,url:it.url||feed.site}));loaded=true;}
-      }
-    }catch(e){}
-  }
-
-  // ── Fallback : titres statiques cliquables ──────────────────────────
-  if(!loaded){
-    newsItems=[
-      {title:`Actualités ${feed.label} — cliquez pour ouvrir le site`,url:feed.site},
-      {title:`MAJIN • Bandeau actif • Actualisation auto toutes les 5 min`,url:feed.site},
-      {title:`Aucun relais n'a répondu — le flux du site est peut-être hors service`,url:feed.site}
-    ];
-    if(statusEl){statusEl.style.color='var(--r)';statusEl.textContent=`⚠️ Flux indisponible — lien direct actif`;}
-  } else {
-    if(statusEl){statusEl.style.color='#3aaf6e';statusEl.textContent=`✅ ${newsItems.length} articles chargés — ${feed.label}`;}
-  }
-
-  renderTicker();
-  if(refBtn){refBtn.style.opacity='';refBtn.style.pointerEvents='';}
+// Certains flux livrent leurs titres avec des entités HTML (&nbsp;, &#39;).
+function newsTexteSimple(s){
+  return (new DOMParser().parseFromString(String(s||'').replace(/</g,'&lt;'),'text/html').body.textContent||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
 }
 
+// Le relais maison d'abord ; rss2json, soumis à quota, ne sert que de secours.
+async function newsLireFlux(f){
+  let items=[];
+  try{
+    const r=await fetch('/api/majin/feed?url='+encodeURIComponent(f.url),{signal:AbortSignal.timeout(9000)});
+    if(r.ok)items=parseRssXml(await r.text());
+  }catch(e){}
+  if(!items.length)try{
+    const r=await fetch('/api/majin/rss/api.json?rss_url='+encodeURIComponent(f.url),{signal:AbortSignal.timeout(9000)});
+    const d=r.ok?await r.json():null;
+    if(d&&d.status==='ok')items=(d.items||[]).map(it=>({
+      title:newsTexteSimple(it.title),url:newsUrlSure(it.link),
+      date:new Date(String(it.pubDate||'').replace(' ','T')+'Z').getTime()||0,
+      image:newsUrlSure(it.thumbnail||(it.enclosure&&it.enclosure.link)).replace(/^http:/i,'https:')
+    })).filter(it=>it.title);
+  }catch(e){}
+  const n=newsNom(f.name);
+  return items.map(it=>Object.assign(it,{flux:f.url,source:n.source,theme:n.theme}));
+}
+function newsFluxActifs(){return getSavedRssFeeds().filter(f=>!newsCfg.masques.includes(f.url));}
+
+async function refreshNewsNow(){
+  if(newsLecture)return;
+  const flux=newsFluxActifs();
+  newsLecture=true;renderNews();
+  const btn=document.getElementById('tickerRefreshBtn');if(btn)btn.disabled=true;
+  const lus=await Promise.all(flux.map(newsLireFlux));
+  newsPannes=flux.filter((f,i)=>!lus[i].length);
+  // Un flux en panne garde ses derniers titres plutôt que de disparaître.
+  const gardes=newsItems.filter(it=>newsPannes.some(f=>f.url===it.flux));
+  const vus=new Set();
+  newsItems=lus.flat().concat(gardes).filter(it=>{const k=it.url||it.title;if(vus.has(k))return false;vus.add(k);return true;})
+    .sort((a,b)=>b.date-a.date);
+  if(newsPannes.length<flux.length){
+    newsLuA=Date.now();
+    try{localStorage.setItem('majin_news_cache',JSON.stringify({luA:newsLuA,items:newsItems.slice(0,80)}));}catch{}
+  }
+  newsLecture=false;if(btn)btn.disabled=false;
+  newsStatut();renderNews();renderTicker();renderSavedRssFeeds();
+}
+function newsStatut(){
+  const el=document.getElementById('newsStatus');if(!el)return;
+  const n=newsFluxActifs().length,p=newsPannes.length;
+  el.style.color=!n||p?'var(--r)':'#3aaf6e';
+  el.textContent=!n?'Aucun flux affiché'
+    :newsItems.length+' titres, '+(n-p)+' flux sur '+n+(p?'. Sans réponse : '+newsPannes.map(f=>f.name).join(', '):'');
+}
+
+// ── Vignette ──
+function newsAge(t){
+  if(!t)return '';
+  const m=Math.round((Date.now()-t)/60000);
+  return m<1?"à l'instant":m<60?m+' min':m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' j';
+}
+function renderNews(){
+  const el=document.getElementById('newsView');if(!el)return;
+  const flux=newsFluxActifs();
+  if(!flux.length){
+    el.innerHTML='<div class="ag-msg"><p>Aucun flux affiché.</p><button class="btn-sm" onclick="goToNewsSettings()">Choisir mes flux</button></div>';return;
+  }
+  const themes=[...new Set(flux.map(f=>newsNom(f.name).theme))];
+  if(newsTheme&&!themes.includes(newsTheme))newsTheme='';
+  const actifs=new Set(flux.map(f=>f.url));
+  const liste=newsItems.filter(it=>actifs.has(it.flux)&&(!newsTheme||it.theme===newsTheme)).slice(0,newsCfg.titres+1);
+  const esc=icsEscapeHtml;
+  const puces=['',...themes].map(t=>`<button type="button" data-theme-actu="${esc(t)}" aria-pressed="${t===newsTheme}">${esc(t||'Tout')}</button>`).join('');
+  let corps;
+  if(!liste.length){
+    corps=newsLecture?'<p class="nw-vide">Lecture des flux…</p>'
+      :'<div class="ag-msg"><p>Aucun titre reçu. Les flux ne répondent pas pour le moment.</p><button class="btn-sm" onclick="refreshNewsNow()">Réessayer</button></div>';
+  }else{
+    const u=liste[0],lien=it=>it.url?` href="${esc(it.url)}" target="_blank" rel="noopener"`:'';
+    corps=`<div class="nw-corps"><a class="nw-une${u.image?'':' sans-img'}"${lien(u)}>${u.image?`<img src="${esc(u.image)}" alt="" referrerpolicy="no-referrer" decoding="async">`:''}<span class="nw-txt"><span class="nw-tag">${esc(u.theme)}</span><b>${esc(u.title)}</b><small>${esc(u.source)}${u.date?', '+(newsAge(u.date)==="à l'instant"?"à l'instant":'il y a '+newsAge(u.date)):''}</small></span></a>
+      <ul>${liste.slice(1).map(it=>`<li><a${lien(it)}><span>${esc(it.title)}</span><small>${newsAge(it.date)}</small></a></li>`).join('')}</ul></div>`;
+  }
+  el.innerHTML=`<div class="nw-puces" role="group" aria-label="Thème">${puces}</div>${corps}`;
+  const img=el.querySelector('.nw-une img');
+  if(img)img.onerror=()=>{img.parentNode.classList.add('sans-img');img.remove();};
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-theme-actu]');
+  if(b){newsTheme=b.dataset.themeActu;renderNews();}
+});
+
+// ── Bandeau ──
 function renderTicker(){
-  if(!newsItems.length)return;
   const track=document.getElementById('tickerTrack');if(!track)return;
-  const html=newsItems.map(n=>{
-    const t=n.title.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/'/g,'&#39;').replace(/"/g,'&quot;');
-    return `<span class="news-item" onclick="openUrl('${n.url||'#'}')" title="${t}">${t}</span><span class="news-sep">◆</span>`;
+  document.getElementById('newsTicker').style.display=newsCfg.bandeau?'flex':'none';
+  if(!newsItems.length){track.innerHTML='<span class="news-item">'+(newsLecture?'Chargement des actualités…':'Aucun titre reçu')+'</span>';track.style.animation='none';return;}
+  const html=newsItems.slice(0,30).map(n=>{
+    const t=icsEscapeHtml(n.title);
+    return `<a class="news-item"${n.url?` href="${icsEscapeHtml(n.url)}" target="_blank" rel="noopener"`:''} title="${t}"><em>${icsEscapeHtml(n.theme)}</em>${t}</a>`;
   }).join('');
   // Double pour boucle infinie parfaite
-  track.innerHTML=html+html;
-  const lbl=document.querySelector('.news-ticker-label');
-  if(lbl)lbl.textContent='📰 '+(NEWS_FEEDS[newsSrc]?.label||'ACTU').toUpperCase();
-  if(tickerPaused)track.style.animationPlayState='paused';
+  track.innerHTML=html+html;track.style.animation='';
+  setTickerSpeed(localStorage.getItem('majin_ticker_speed')||60,true);
+  track.style.animationPlayState=tickerPaused?'paused':'running';
 }
-
-// Custom URL state
-let newsCustomUrlValue=localStorage.getItem('majin_news_custom_url')||'';
-
-function onNewsPresetChange(){
-  const sel=document.getElementById('newsSrcSelect');
-  const urlInp=document.getElementById('newsCustomUrl');
-  const v=sel.value;
-  if(v&&v!=='custom'&&NEWS_FEEDS[v]){
-    // Remplir l'URL dans le champ manuel
-    if(urlInp)urlInp.value=NEWS_FEEDS[v].url;
-    newsCustomUrlValue=NEWS_FEEDS[v].url;
-    newsSrc=v;
-  } else if(v==='custom'){
-    if(urlInp){urlInp.value=newsCustomUrlValue;urlInp.focus();}
-  }
+function toggleTickerPause(){
+  const btn=document.getElementById('tickerPauseBtn');
+  _applyTickerPause(!tickerPaused);
+  if(btn){btn.textContent=tickerPaused?'▶':'⏸';btn.title=tickerPaused?'Reprendre':'Pause';}
 }
-
-function onCustomUrlInput(){
-  const urlInp=document.getElementById('newsCustomUrl');
-  newsCustomUrlValue=urlInp.value.trim();
-  // Désélectionner le preset si l'URL ne correspond pas
-  const sel=document.getElementById('newsSrcSelect');
-  if(sel){
-    const match=Object.entries(NEWS_FEEDS).find(([,f])=>f.url===newsCustomUrlValue);
-    sel.value=match?match[0]:'custom';
-  }
+// La durée suit la longueur du texte : la vitesse de lecture reste la même
+// quel que soit le nombre de titres.
+function setTickerSpeed(v,sansEcrire){
+  v=Math.max(20,Math.min(120,+v||60));
+  const lbl=document.getElementById('tickerSpeedVal'),track=document.getElementById('tickerTrack');
+  if(lbl)lbl.textContent=v<45?'Rapide':v<85?'Normale':'Lente';
+  if(track&&track.scrollWidth)track.style.animationDuration=Math.round(track.scrollWidth/2/(5400/v))+'s';
+  if(!sansEcrire)localStorage.setItem('majin_ticker_speed',v);
 }
+function toggleTicker(v){newsEcrireCfg({bandeau:v===undefined?!newsCfg.bandeau:!!v});renderTicker();newsRemplirReglages();}
 
-function applyNewsSource(){
-  const urlInp=document.getElementById('newsCustomUrl');
-  const url=(urlInp?.value||'').trim();
-  if(!url){alert('Entrez une URL de flux RSS valide.');return;}
-  newsCustomUrlValue=url;
-  localStorage.setItem('majin_news_custom_url',url);
-  // Chercher si c'est un preset connu
-  const match=Object.entries(NEWS_FEEDS).find(([,f])=>f.url===url);
-  if(match){
-    newsSrc=match[0];
-    fetchNews(newsSrc);
-  } else {
-    // Flux personnalisé — on l'injecte directement dans fetchNews via un feed temporaire
-    newsSrc='custom';
-    localStorage.setItem('majin_news_src','custom');
-    fetchNewsFromUrl(url,'Mon flux RSS',url);
-  }
-}
-
-// ── Flux RSS sauvegardés ──────────────────────────────────
+// ── Flux et réglages ──
 // Vos cinq flux, posés une seule fois. Un drapeau distinct de la liste
 // elle-même : supprimer un flux ne doit pas le faire revenir au lancement
 // suivant, ce que ferait un simple test « liste vide ».
@@ -7512,145 +7724,94 @@ function ensureeFluxDefaut(){
   localStorage.setItem('majin_rss_defaut_pose', '1');
 }
 
-function getSavedRssFeeds(){return JSON.parse(localStorage.getItem('majin_saved_rss')||'[]');}
+function getSavedRssFeeds(){try{return JSON.parse(localStorage.getItem('majin_saved_rss')||'[]')||[];}catch{return [];}}
 function saveSavedRssFeeds(arr){localStorage.setItem('majin_saved_rss',JSON.stringify(arr));}
 
-function saveCurrentRssFeed(){
-  const url=(document.getElementById('newsCustomUrl')?.value||'').trim();
-  if(!url){alert('Entrez d\'abord une URL de flux RSS.');return;}
+function newsAjouterFlux(url,name){
+  const champ=document.getElementById('newsUrlInp'),nom=document.getElementById('newsNomInp'),el=document.getElementById('newsStatus');
+  const saisie=!url;
+  url=String(url||champ.value).trim();
+  const dire=t=>{el.style.color='var(--r)';el.textContent=t;};
+  if(!/^https:\/\/[^\s]+$/i.test(url))return dire('Collez une adresse de flux qui commence par https://');
   const feeds=getSavedRssFeeds();
-  if(feeds.find(f=>f.url===url)){alert('Ce flux est déjà sauvegardé.');return;}
-  const name=prompt('Nom pour ce flux :',url.replace(/^https?:\/\//,'').split('/')[0]);
-  if(!name)return;
-  feeds.push({name:name.trim(),url});
+  if(feeds.some(f=>f.url===url))return dire('Ce flux est déjà dans la liste.');
+  feeds.push({name:String(name||nom.value).trim()||url.replace(/^https?:\/\/(www\.)?/,'').split('/')[0],url});
   saveSavedRssFeeds(feeds);
-  renderSavedRssFeeds();
+  if(saisie){champ.value='';nom.value='';}
+  el.style.color='var(--mut)';el.textContent='Lecture du nouveau flux…';
+  renderSavedRssFeeds();newsLecture=false;refreshNewsNow();
 }
-
-function loadSavedRssFeed(url){
-  const urlInp=document.getElementById('newsCustomUrl');
-  if(urlInp)urlInp.value=url;
-  newsCustomUrlValue=url;
-  localStorage.setItem('majin_news_custom_url',url);
-  newsSrc='custom';
-  localStorage.setItem('majin_news_src','custom');
-  fetchNewsFromUrl(url,'Mon flux RSS',url);
-  const sel=document.getElementById('newsSrcSelect');
-  if(sel){const match=Object.entries(NEWS_FEEDS).find(([,f])=>f.url===url);sel.value=match?match[0]:'custom';}
-}
-
 function deleteSavedRssFeed(url){
   saveSavedRssFeeds(getSavedRssFeeds().filter(f=>f.url!==url));
-  renderSavedRssFeeds();
+  newsEcrireCfg({masques:newsCfg.masques.filter(u=>u!==url)});
+  newsFluxChanges();
 }
-
+function newsBasculerFlux(url,voir){
+  newsEcrireCfg({masques:newsCfg.masques.filter(u=>u!==url).concat(voir?[]:[url])});
+  newsFluxChanges();
+  if(voir&&!newsItems.some(it=>it.flux===url))refreshNewsNow();
+}
+function newsFluxChanges(){
+  const a=new Set(newsFluxActifs().map(f=>f.url));
+  newsItems=newsItems.filter(it=>a.has(it.flux));newsPannes=newsPannes.filter(f=>a.has(f.url));
+  newsStatut();renderSavedRssFeeds();renderNews();renderTicker();
+}
 function renderSavedRssFeeds(){
-  const section=document.getElementById('savedRssSection');
-  const list=document.getElementById('savedRssList');
-  if(!section||!list)return;
-  const feeds=getSavedRssFeeds();
-  section.style.display=feeds.length?'block':'none';
-  list.innerHTML='';
-  feeds.forEach(f=>{
-    const safeUrl=f.url.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    const row=document.createElement('div');
-    row.style.cssText='display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--bor);border-radius:7px;';
-    row.innerHTML=`<i class="ti ti-rss" style="color:var(--r);font-size:13px;flex-shrink:0;"></i>
-      <span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${f.url}">${f.name}</span>
-      <button onclick="loadSavedRssFeed('${safeUrl}')" class="btn-ghost" style="font-size:11px;padding:3px 10px;flex-shrink:0;"><i class="ti ti-player-play"></i> Charger</button>
-      <button onclick="deleteSavedRssFeed('${safeUrl}')" style="background:none;border:1px solid rgba(220,38,38,0.3);border-radius:5px;width:24px;height:24px;color:rgba(220,38,38,0.6);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;" title="Supprimer"><i class="ti ti-trash"></i></button>`;
-    list.appendChild(row);
-  });
+  const list=document.getElementById('savedRssList');if(!list)return;
+  const feeds=getSavedRssFeeds(),esc=icsEscapeHtml;
+  list.innerHTML=feeds.map((f,i)=>`<div class="nw-flux"><label><input type="checkbox" data-flux="${i}"${newsCfg.masques.includes(f.url)?'':' checked'}><span>${esc(f.name)}${newsPannes.some(p=>p.url===f.url)?'<small>Ne répond pas</small>':''}</span></label><button type="button" class="btn-ghost" data-flux-suppr="${i}" title="Supprimer ce flux" aria-label="Supprimer ${esc(f.name)}"><i class="ti ti-trash"></i></button></div>`).join('')
+    ||'<div class="nw-vide">Aucun flux. Ajoutez-en un ci-dessous.</div>';
+  list.onchange=e=>{const i=e.target.dataset.flux;if(i!==undefined)newsBasculerFlux(feeds[i].url,e.target.checked);};
+  list.onclick=e=>{const b=e.target.closest('[data-flux-suppr]');if(b&&confirm('Supprimer le flux « '+feeds[b.dataset.fluxSuppr].name+' » ?'))deleteSavedRssFeed(feeds[b.dataset.fluxSuppr].url);};
+  const aj=document.getElementById('newsAjouts');
+  if(aj){
+    const reste=NEWS_AJOUT.concat(RSS_FLUX_DEFAUT).filter(f=>!feeds.some(x=>x.url===f.url));
+    aj.innerHTML=reste.map((f,i)=>`<button type="button" class="btn-ghost" data-i="${i}">+ ${esc(f.name)}</button>`).join('');
+    aj.onclick=e=>{const b=e.target.closest('[data-i]');if(b)newsAjouterFlux(reste[b.dataset.i].url,reste[b.dataset.i].name);};
+  }
 }
-
-async function fetchNewsFromUrl(rssUrl,label,siteUrl){
-  const statusEl=document.getElementById('newsStatus');
-  const refBtn=document.getElementById('tickerRefreshBtn');
-  if(statusEl){statusEl.style.color='var(--ai)';statusEl.textContent='⏳ Chargement…';}
-  if(refBtn){refBtn.style.opacity='.4';refBtn.style.pointerEvents='none';}
-  let loaded=false;
-
-  // ── Relais maison : notre propre domaine, sans quota ni tiers ──────
-  // Même ordre que le bandeau automatique. C'est ce maillon qui manquait ici
-  // — les trois suivants restent en secours, inchangés.
-  try{
-    const r=await fetch(`/api/majin/feed?url=${encodeURIComponent(rssUrl)}`,{signal:AbortSignal.timeout(9000)});
-    if(r.ok){
-      const parsed=parseRssXml(await r.text());
-      if(parsed.length){newsItems=parsed.map(it=>({...it,url:it.url||siteUrl}));loaded=true;}
+function newsRemplirReglages(){
+  const v=(id,x)=>{const e=document.getElementById(id);if(e)e.type==='checkbox'?e.checked=x:e.value=x;};
+  v('newsTitres',newsCfg.titres);v('newsMinutes',newsCfg.minutes);v('newsBandeau',newsCfg.bandeau);
+  v('tickerSpeed',localStorage.getItem('majin_ticker_speed')||60);
+}
+let newsMinuteur=null;
+function newsProgrammer(){
+  clearInterval(newsMinuteur);
+  newsMinuteur=setInterval(()=>{if(!document.hidden)refreshNewsNow();},Math.max(5,+newsCfg.minutes||5)*60000);
+}
+function newsReglage(champs){
+  newsEcrireCfg(champs);renderNews();newsProgrammer();
+}
+// Réglages ou flux arrivés d'une autre machine.
+function newsRecharger(){newsCfg=newsLireCfg();newsRemplirReglages();newsFluxChanges();newsProgrammer();refreshNewsNow();}
+function newsDemarrer(){
+  ensureeFluxDefaut();
+  // L'ancien flux personnel unique rejoint la liste, une seule fois.
+  const perso=localStorage.getItem('majin_news_custom_url');
+  if(perso){
+    const feeds=getSavedRssFeeds();
+    if(/^https:/i.test(perso)&&!feeds.some(f=>f.url===perso)&&!NEWS_AJOUT.some(f=>f.url===perso)){
+      feeds.push({name:perso.replace(/^https?:\/\/(www\.)?/,'').split('/')[0],url:perso});saveSavedRssFeeds(feeds);
     }
-  }catch(e){}
-
-  // Proxy 2
-  if(!loaded)try{
-    const r=await fetch(`/api/majin/rss/api.json?rss_url=${encodeURIComponent(rssUrl)}&count=20`,{signal:AbortSignal.timeout(9000)});
-    if(r.ok){const d=await r.json();if(d.status==='ok'&&d.items?.length){newsItems=d.items.slice(0,18).map(it=>({title:(it.title||'').trim(),url:it.link||siteUrl})).filter(it=>it.title);if(newsItems.length)loaded=true;}}
-  }catch(e){}
-  // Proxy 3
-  if(!loaded){
-    try{
-      const r=await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(rssUrl)}`,{signal:AbortSignal.timeout(9000)});
-      if(r.ok){const d=await r.json();if(d.contents){const p=parseRssXml(d.contents);if(p.length){newsItems=p.map(it=>({...it,url:it.url||siteUrl}));loaded=true;}}}
-    }catch(e){}
+    localStorage.removeItem('majin_news_custom_url');
   }
-  // Proxy 4
-  if(!loaded){
-    try{
-      const r=await fetch(`https://corsproxy.io/?${encodeURIComponent(rssUrl)}`,{signal:AbortSignal.timeout(9000)});
-      if(r.ok){const xml=await r.text();const p=parseRssXml(xml);if(p.length){newsItems=p.map(it=>({...it,url:it.url||siteUrl}));loaded=true;}}
-    }catch(e){}
-  }
-  if(!loaded){
-    newsItems=[{title:`${label} — flux indisponible, cliquez pour ouvrir le site`,url:siteUrl}];
-    if(statusEl){statusEl.style.color='var(--r)';statusEl.textContent='⚠️ Flux inaccessible — vérifiez l\'URL ou votre connexion';}
-  } else {
-    if(statusEl){statusEl.style.color='#3aaf6e';statusEl.textContent=`✅ ${newsItems.length} articles — ${label}`;}
-    // Mettre à jour label bandeau
-    const lbl=document.querySelector('.news-ticker-label');
-    if(lbl)lbl.textContent='📰 '+(label||'ACTU').toUpperCase().slice(0,20);
-  }
-  renderTicker();
-  if(refBtn){refBtn.style.opacity='';refBtn.style.pointerEvents='';}
-}
-
-function onNewsSourceChange(){} // compat legacy
-function refreshNewsNow(){
-  if(newsSrc==='custom'&&newsCustomUrlValue){
-    fetchNewsFromUrl(newsCustomUrlValue,'Mon flux RSS',newsCustomUrlValue);
-  } else {
-    fetchNews(newsSrc);
-  }
+  try{
+    const c=JSON.parse(localStorage.getItem('majin_news_cache')||'null'),a=new Set(newsFluxActifs().map(f=>f.url));
+    if(c&&c.items){newsItems=c.items.filter(it=>a.has(it.flux));newsLuA=c.luA;}
+  }catch{}
+  newsRemplirReglages();renderTicker();newsProgrammer();refreshNewsNow();
 }
 function goToNewsSettings(){
-  const tabs=document.querySelectorAll('.tab');
-  const cfgTab=[...tabs].find(t=>t.textContent.includes('Param'));
-  if(cfgTab)swTab(cfgTab,'cfg');
-  setTimeout(()=>{
-    const pans=document.querySelectorAll('#tab-cfg .pan');
-    pans.forEach(p=>{if(p.textContent.includes('Bandeau'))p.scrollIntoView({behavior:'smooth',block:'start'});});
-  },150);
-}
-function toggleTickerPause(){
-  const btn=document.getElementById('tickerPauseBtn');
-  _applyTickerPause(!tickerPaused);
-  if(btn){btn.textContent=tickerPaused?'▶':'⏸';btn.title=tickerPaused?'Reprendre':'Pause';}
-}
-function changeNewsSrc(){fetchNews(newsSrc);}
-function refreshNews(){refreshNewsNow();}
-function setTickerSpeed(v){
-  document.getElementById('tickerSpeedVal').textContent=v+'s';
-  document.getElementById('tickerTrack').style.animationDuration=v+'s';
-  localStorage.setItem('majin_ticker_speed',v);
-}
-function toggleTicker(){
-  newsVisible=!newsVisible;
-  document.getElementById('newsTicker').style.display=newsVisible?'flex':'none';
+  const onglet=document.querySelector('.tab[onclick*="cfg"]');
+  if(onglet)swTab(onglet,'cfg');
+  setTimeout(()=>document.getElementById('newsSettingsPan')?.scrollIntoView({behavior:'smooth',block:'start'}),150);
 }
 
 // Restore UI state after DOM ready
 window.addEventListener('load',()=>{
   // Nettoyage données obsolètes
-  localStorage.removeItem('majin_hidden_widgets');
+  ['majin_hidden_widgets','majin_cal_mode','majin_cal_iframe','majin_gmail'].forEach(k=>localStorage.removeItem(k));
   // Détection Electron
   if(window.majinElectron) document.body.classList.add('is-electron');
   // ── Compact & Thème
@@ -7678,12 +7839,9 @@ window.addEventListener('load',()=>{
   const sOp=localStorage.getItem('majin_wp_opacity');if(sOp){const el=document.getElementById('wpOpacity');if(el)el.value=sOp;setWallpaperOpacity(sOp);}
   const sAc=localStorage.getItem('majin_accent');if(sAc)setAccent(sAc);
   // ── Calendrier
-  const si=localStorage.getItem('majin_cal_iframe');if(si){const el=document.getElementById('calIframeUrl');if(el)el.value=si;calIframeUrl=si;}
-  const sics=localStorage.getItem('majin_cal_ics');if(sics){const el=document.getElementById('calIcsUrl');if(el)el.value=sics;}
+  const icsEl=document.getElementById('calIcsUrl');if(icsEl)icsEl.value=calIcsUrl;
   const llEl=document.getElementById('localLauncherToggle');if(llEl)llEl.checked=localLauncherConfigured();
   renderLocalDesktopApps();
-  const sm=localStorage.getItem('majin_cal_mode');if(sm){calMode=sm;const sel=document.getElementById('calDisplayMode');if(sel)sel.value=sm;}
-  const sg=localStorage.getItem('majin_gmail');if(sg){const el=document.getElementById('gmailAccount');if(el)el.value=sg;}
   restoreHeaders();renderCalView();
   // ── TTS — restaurer sliders
   const rEl=document.querySelector('input[oninput="saveTTSRate(this.value)"]');if(rEl)rEl.value=ttsRate;
@@ -7697,26 +7855,9 @@ window.addEventListener('load',()=>{
   // ── Météo
   const sws=localStorage.getItem('majin_weather_src_url');if(sws)weatherSourceUrl=sws;
   // ── News : chargement et restore UI
-  const savedSrc=localStorage.getItem('majin_news_src')||'lemonde';
-  newsSrc=savedSrc;
-  const urlInp=document.getElementById('newsCustomUrl');
-  const selPreset=document.getElementById('newsSrcSelect');
-  const nSel=document.getElementById('newsSrc');if(nSel)nSel.value=savedSrc;
-  if(newsSrc==='custom'&&newsCustomUrlValue){
-    if(urlInp)urlInp.value=newsCustomUrlValue;
-    if(selPreset)selPreset.value='custom';
-    fetchNewsFromUrl(newsCustomUrlValue,'Mon flux RSS',newsCustomUrlValue);
-  } else {
-    const feed=NEWS_FEEDS[newsSrc];
-    if(urlInp&&feed)urlInp.value=feed.url;
-    if(selPreset&&NEWS_FEEDS[newsSrc])selPreset.value=newsSrc;
-    fetchNews(newsSrc);
-  }
-  const savedTickerSpeed=localStorage.getItem('majin_ticker_speed');
-  if(savedTickerSpeed){const el=document.getElementById('tickerSpeed');if(el){el.value=savedTickerSpeed;setTickerSpeed(savedTickerSpeed);}}
+  newsDemarrer();
+  const tSel=document.getElementById('tafThemeSel');if(tSel)tSel.value=localStorage.getItem('majin_taf_theme')||'dark';
 });
-// Actu : refresh toutes les 5 min, uniquement si l'onglet est visible
-setInterval(()=>{ if(!document.hidden) refreshNewsNow(); },5*60*1000);
 const WEATHER_SOURCES=[
   {id:'meteofrance',label:'Météo France',url:'https://www.meteofrance.com',icon:'🇫🇷'},
   {id:'accuweather',label:'AccuWeather',url:'https://www.accuweather.com',icon:'🌡️'},
@@ -7792,14 +7933,17 @@ function setWallpaperUrl(url){applyWallpaper(url);localStorage.setItem('majin_wa
 function applyWallpaper(url){
   if(typeof stopWallpaperFx==='function')stopWallpaperFx();
   localStorage.removeItem('majin_wallpaper_fx');
+  window.MAJIN3D?.theme('');
   document.querySelectorAll('.wp-thumb').forEach(d=>d.classList.remove('sel'));
   document.documentElement.style.setProperty('--wallpaper',`url('${url}')`);
   const lbl=document.getElementById('wpPreviewLabel');if(lbl)lbl.textContent='Fond actif : image personnalisée';
   document.getElementById('wpPreview').style.display='flex';
 }
-function clearWallpaper(){
+function clearWallpaper(voulu){
   if(typeof stopWallpaperFx==='function')stopWallpaperFx();
-  localStorage.removeItem('majin_wallpaper_fx');
+  // « Aucun fond » se retient : sans choix enregistré, c'est Nexus qui s'affiche.
+  if(voulu)localStorage.setItem('majin_wallpaper_fx','aucun');else localStorage.removeItem('majin_wallpaper_fx');
+  window.MAJIN3D?.theme('');
   document.querySelectorAll('.wp-thumb').forEach(d=>d.classList.remove('sel'));
   document.documentElement.style.setProperty('--wallpaper','none');
   document.getElementById('wpPreview').style.display='none';
@@ -7838,7 +7982,7 @@ function swTab(el,id){
   }
   if(id==='apps'){renderMedia();renderMediaCustomPanels();}
   if(id==='cfg'){renderCitySettingsList();
-renderStandbyThemes();ensureeFluxDefaut();renderSavedRssFeeds();renderLocalDesktopApps();}
+renderStandbyThemes();renderSavedRssFeeds();renderLocalDesktopApps();}
 }
 
 // Bouton unique "disposition libre" : agit sur l'onglet actuellement affiché.
@@ -8121,13 +8265,14 @@ const PREF_KEYS = [
   'majin_view_modes',
   'majin_dash_layout_home','majin_dash_layout','majin_dash_layout_pro','majin_dash_layout_media','majin_card_collapsed',
   'majin_cities','majin_weather_src','majin_weather_src_url',
-  'majin_cal_mode','majin_cal_iframe','majin_cal_ics','majin_reminders','majin_notes','majin_gmail',
+  'majin_cal_ics','majin_reminders','majin_notes',
   'majin_local_desktop_apps',
-  'majin_news_src','majin_news_custom_url','majin_ticker_speed',
+  'majin_saved_rss','majin_rss_defaut_pose','majin_news_cfg','majin_ticker_speed','majin_taf_theme',
   'majin_theme','majin_compact','majin_accent','majin_wallpaper','majin_wallpaper_fx','majin_wp_opacity',
   'majin_tts','majin_tts_voice','majin_tts_rate','majin_tts_pitch','majin_tts_volume',
   'majin_brave_auto',
   'majin_standby_auto','majin_standby_delay','majin_standby_sound','majin_standby_theme',
+  // NE PAS exporter : majin_3d, majin_cal_vue (propres à chaque écran)
   // NE PAS exporter : majin_api_key, majin_brave_key (sécurité)
   // NE PAS exporter : majin_local_launcher_configured (propre à chaque PC — l'installateur .bat
   // n'a été exécuté que sur cette machine, l'importer sur un autre PC donnerait un faux positif)
@@ -8258,6 +8403,9 @@ const SYNC = (() => {
                              if (typeof renderReminders === 'function') renderReminders(); },
     majin_cities:    () => { if (typeof loadWeather === 'function') loadWeather(); },
     majin_cal_ics:   () => { if (typeof loadCalendar === 'function') loadCalendar(); },
+    majin_saved_rss: () => newsRecharger(),
+    majin_news_cfg:  () => newsRecharger(),
+    majin_taf_theme: () => tafEnvoyerTheme(),
   };
 
   // Liste synchronisée = les préférences déjà exportables. Une seule source de
@@ -8660,11 +8808,24 @@ renderSyncLamp();
 // sa synchronisation, sans risque de collision avec le CSS de MAJIN.
 //
 // L'iframe est unique et déplacée entre la vignette et la superposition plein
-// écran. La déplacer plutôt que d'en créer une seconde évite de recharger
-// l'application — et donc de perdre une saisie en cours.
+// écran. La déplacer la recharge : TAF enregistre chaque saisie au fil de
+// l'eau et retrouve sa vue, et MAJIN lui redonne mode et thème à son signal.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const TAF_URL = '/taf/?host=majin';
+// Habillage : sombre (par défaut), clair, ou celui de MAJIN.
+function tafTheme(){
+  const t = localStorage.getItem('majin_taf_theme');
+  return t === 'light' || (t === 'majin' && isLight) ? 'light' : 'dark';
+}
+function tafEnvoyerTheme(){
+  const sel = document.getElementById('tafThemeSel');
+  if(sel) sel.value = localStorage.getItem('majin_taf_theme') || 'dark';
+  tafPost({ type:'majin:theme', theme:tafTheme() });
+}
+function tafReglerTheme(v){ localStorage.setItem('majin_taf_theme', v); tafEnvoyerTheme(); }
+const tafPlein = () => document.getElementById('tafOverlay')?.style.display === 'flex';
+const tafUrl = () => '/taf/?host=majin&theme=' + tafTheme() + (tafPlein() ? '&mode=full' : '');
+let tafAttente = [];       // créations demandées avant que TAF soit prêt
 let tafFrame = null;
 let tafReady = false;      // TAF a répondu au moins une fois
 let tafProbe = null;       // résultat de la vérification de déploiement
@@ -8711,7 +8872,6 @@ function tafEnsureFrame(){
   tafFrame = document.createElement('iframe');
   tafFrame.id = 'tafFrame';
   tafFrame.title = 'TAF — Travail à Faire';
-  tafFrame.src = TAF_URL;
   tafFrame.setAttribute('loading','lazy');
   tafFrame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:var(--s1);';
   return tafFrame;
@@ -8726,9 +8886,8 @@ async function tafMount(slotId){
   const etat = await tafCheckDeployment();
   if(etat === 'autre'){
     tafNotice(slot, 'TAF n’est pas servi sous /taf/',
-      'Cette adresse renvoie MAJIN. Déposez <code>index.html</code>, <code>app.js</code>, ' +
-      '<code>styles.css</code> et <code>intro.js</code> dans le dossier <code>/taf/</code> du dépôt, ' +
-      'puis déplacez les fonctions de TAF vers <code>functions/taf/api/</code>.');
+      'Cette adresse renvoie MAJIN. Vérifiez que le dossier <code>/taf/</code> du dépôt ' +
+      'contient bien <code>index.html</code>, <code>app.js</code> et ses sous-dossiers.');
     return;
   }
   if(etat === 'absent'){
@@ -8740,7 +8899,11 @@ async function tafMount(slotId){
 
   const f = tafEnsureFrame();
   const estNouveau = f.parentNode !== slot;
-  if(estNouveau) slot.appendChild(f);
+  if(estNouveau){
+    slot.innerHTML = '';
+    f.remove(); tafReady = false; f.src = tafUrl();
+    slot.appendChild(f);
+  }
 
   // Ping 800 ms après montage : listener MAJIN déjà actif à ce moment.
   // TAF répond immédiatement, éliminant la race condition de démarrage.
@@ -8749,12 +8912,13 @@ async function tafMount(slotId){
   // Filet — ne couvre TAF que si la vignette est vraiment vide après 12 s.
   setTimeout(() => {
     if(tafReady) return;
-    const hasContent = slot.querySelector('table,section,.view,.empty,.app-head');
-    if(hasContent) return;
+    let dedans = null;
+    try{ dedans = tafFrame?.contentDocument?.querySelector('.app-main'); }catch{}
+    if(dedans || f.parentNode !== slot) return;
     tafNotice(slot, 'TAF ne répond pas',
-      'La page se charge mais n\'envoie aucun signal. ' +
-      'Vérifiez que <code>app.js</code> est bien déployé dans <code>/taf/</code> et que ' +
-      '<code>taf/index.html</code> contient <code>&lt;meta name="taf-api" content="/api"&gt;</code>.');
+      'La page se charge mais n\'envoie aucun signal. Vérifiez que tout le dossier ' +
+      '<code>/taf/</code> est déployé, y compris <code>taf/js/</code> et <code>taf/css/</code>.');
+    tafFrame?.remove(); tafFrame = null;
   }, 12000);
 }
 
@@ -8788,6 +8952,7 @@ function tafCollapse(){
 }
 
 function tafPost(msg){
+  if(!tafReady && /^majin:add-/.test(msg.type)){ tafAttente.push(msg); return; }
   try{ tafFrame?.contentWindow?.postMessage(msg, location.origin); }catch{}
 }
 
@@ -8796,8 +8961,13 @@ function tafPost(msg){
 window.addEventListener('message', (e) => {
   if(e.origin !== location.origin) return;
   const d = e.data || {};
-  if(d.type === 'taf:stats'){
+  if(d.type === 'taf:pret'){
     tafReady = true;
+    tafPost({ type:'majin:mode', mode: tafPlein() ? 'full' : 'widget' });
+    tafEnvoyerTheme();
+    tafAttente.splice(0).forEach(tafPost);
+  }
+  if(d.type === 'taf:stats'){
     const el = document.getElementById('tafCount');
     if(el){
       const n = Number(d.count || 0), late = Number(d.late || 0);
@@ -8868,8 +9038,8 @@ const DG = (() => {
   }
 
   // Empilement au fil de l'eau : sert à la migration et aux cartes nouvelles.
-  function pack(items){
-    const occupied = [];
+  function pack(items, pris){
+    const occupied = [...(pris || [])];
     const collides = (x,y,w,h) => occupied.some(r =>
       x < r.x + r.w && x + r.w > r.x && y < r.y + r.h && y + r.h > r.y);
     const out = {};
@@ -8907,8 +9077,6 @@ const DG = (() => {
     // Migration + accueil des vignettes jamais positionnées, en un seul passage.
     const manquants = ws.filter(el => !isNew(layout[el.dataset.wid]));
     if(manquants.length){
-      const anciens = ws.filter(el => isNew(layout[el.dataset.wid]))
-                        .map(el => ({ wid:el.dataset.wid, ...layout[el.dataset.wid] }));
       const nouveaux = manquants.map(el => {
         const vieux = layout[el.dataset.wid] || {};
         const cls = [...el.classList];
@@ -8916,7 +9084,13 @@ const DG = (() => {
         const row = vieux.row || parseInt((cls.find(c => /^row-\d+$/.test(c)) || 'row-4').slice(4), 10);
         return { wid: el.dataset.wid, w: col, h: Math.max(2, row) };
       });
-      layout = pack([...anciens, ...nouveaux]);
+      // Les vignettes déjà rangées gardent leur place. Seule « À la une », à son
+      // arrivée, prend le haut de l'Accueil et fait descendre l'ensemble d'un bloc.
+      const une = nouveaux.find(n => n.wid === 'news');
+      const fixes = {};
+      ws.forEach(el => { const r = layout[el.dataset.wid]; if(isNew(r)) fixes[el.dataset.wid] = une ? { ...r, y: r.y + une.h } : r; });
+      if(une && Object.keys(fixes).length) fixes.news = { x:0, y:0, w:une.w, h:une.h };
+      layout = { ...layout, ...fixes, ...pack(nouveaux.filter(n => !fixes[n.wid]), Object.values(fixes)) };
       writeStore(g, layout);
     }
 
@@ -9192,7 +9366,7 @@ window.addEventListener('message', (e) => {
     <div style="font-size:13px;color:var(--mut);line-height:1.9;">
 
       <div style="padding:10px 13px;background:rgba(226,74,74,0.07);border-left:3px solid var(--r);border-radius:0 8px 8px 0;margin-bottom:14px;">
-        Un <strong style="color:var(--txt);">flux RSS</strong> est une URL spéciale que les sites d'actualité publient pour diffuser leurs articles automatiquement. MAJIN l'utilise pour afficher les titres dans le bandeau.
+        Un <strong style="color:var(--txt);">flux RSS</strong> est une URL spéciale que les sites d'actualité publient pour diffuser leurs articles automatiquement. MAJIN l'utilise pour la vignette « À la une » et le bandeau.
       </div>
 
       <div style="margin-bottom:12px;">
@@ -9205,17 +9379,17 @@ window.addEventListener('message', (e) => {
       </div>
 
       <div style="margin-bottom:12px;">
-        <div style="color:var(--txt);font-weight:800;margin-bottom:5px;"><span style="color:var(--r);margin-right:6px;">②</span>Sélectionner "URL personnalisée"</div>
+        <div style="color:var(--txt);font-weight:800;margin-bottom:5px;"><span style="color:var(--r);margin-right:6px;">②</span>Coller l'adresse et la nommer</div>
         <div style="padding-left:18px;">
-          Dans le menu <strong style="color:var(--txt);">Source prédéfinie</strong>, choisis <em>✏️ URL personnalisée…</em><br>
-          Le champ <strong style="color:var(--txt);">URL flux RSS</strong> s'active — colle ton URL dedans.
+          Dans Paramètres, Actualités, colle l'adresse et donne un nom au flux.<br>
+          Écris-le « Source — Thème » : le thème devient un filtre de la vignette.
         </div>
       </div>
 
       <div style="margin-bottom:12px;">
-        <div style="color:var(--txt);font-weight:800;margin-bottom:5px;"><span style="color:var(--r);margin-right:6px;">③</span>Actualiser et vérifier</div>
+        <div style="color:var(--txt);font-weight:800;margin-bottom:5px;"><span style="color:var(--r);margin-right:6px;">③</span>Ajouter et vérifier</div>
         <div style="padding-left:18px;">
-          Clique sur <strong style="color:var(--txt);">Actualiser</strong> à droite du champ.<br>
+          Clique sur <strong style="color:var(--txt);">Ajouter</strong>.<br>
           Le statut indique le nombre d'articles chargés.<br>
           <span style="color:var(--mut);font-size:12px;">Si 0 article : l'URL est peut-être incorrecte ou le site bloque les flux.</span>
         </div>
@@ -9264,7 +9438,7 @@ window.addEventListener('message', (e) => {
     resize();
     window.addEventListener('resize', resize);
     function draw(){
-      if (!document.hidden){
+      if (!document.hidden && !document.body.classList.contains('scene3d')){
         var w = cv.width, h = cv.height;
         ctx.clearRect(0, 0, w, h);
         for (var i = 0; i < stars.length; i++){
@@ -9308,6 +9482,7 @@ window.addEventListener('message', (e) => {
     if (lbl) lbl.textContent = 'Fond actif : ' + WP_NAMES[themeId];
     document.querySelectorAll('.wp-thumb').forEach(function(d){ d.classList.remove('sel'); });
     if (el) el.classList.add('sel');
+    if (window.MAJIN3D) window.MAJIN3D.theme(themeId);
     try {
       localStorage.removeItem('majin_wallpaper');
       localStorage.setItem('majin_wallpaper_fx', themeId);
@@ -9331,6 +9506,8 @@ window.addEventListener('message', (e) => {
   });
 })();
 </script>
+
+<script src="/3d/majin-3d.js"></script>
 
 <script>
 // Enregistrement du Service Worker (installabilité PWA — pas de cache offline,

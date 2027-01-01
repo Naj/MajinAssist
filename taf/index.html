@@ -11,78 +11,96 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<!-- Base des fonctions Cloudflare de TAF. Elles restent sur /api : c'est
-     MAJIN qui s'est écarté sur /api/majin/. Rien à déplacer côté TAF. -->
-<meta name="taf-api" content="/api">
+<script>
+/* Thème avant le premier rendu : évite un éclair blanc en mode sombre */
+(function () {
+  try {
+    var s = (JSON.parse(localStorage.getItem("pic-majin:v1") || "{}").settings || {}).theme || "auto";
+    var dark = s === "sombre" || (s === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+    /* Vignette MAJIN : l'habillage est donné par MAJIN dans l'adresse */
+    var p = new URLSearchParams(location.search);
+    if (p.get("host") === "majin") dark = p.get("theme") !== "light";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="css/taf-pieces-jointes.css">
+<link rel="stylesheet" href="css/taf-majin.css">
 </head>
 <body>
 
 <!-- ═══ En-tête ═══ -->
 <header class="app-head">
-  <div class="head-left">
+  <div class="app-head-in">
     <button class="logo-square" id="logo-btn" title="Retour aux tâches" aria-label="Travail à Faire — retour aux tâches"><span>TAF</span><span class="logo-sq-a" aria-hidden="true"></span><span class="logo-sq-b" aria-hidden="true"></span></button>
     <div class="head-titles">
       <h1>Travail à Faire</h1>
-      <p class="head-sub"><span id="head-count">0</span> <span id="head-sub-word">tâche en cours</span> · <span id="head-late">0</span> en retard</p>
+      <p class="head-sub"><span id="head-count">0</span> <span id="head-sub-word">tâche active</span> · <span class="hl-late"><span id="head-late">0</span> en retard</span><span class="soon-part"> · <span id="head-soon">0</span> à échéance sous 7 jours</span></p>
     </div>
-  </div>
-  <div class="head-right">
-    <button class="sync-dot is-off" id="sync-dot" title="Synchronisation désactivée" aria-label="État de la synchronisation"></button>
-    <button class="ghost-btn" id="btn-install" hidden title="Installer l'application">Installer</button>
-    <button class="ghost-btn icon-btn" id="btn-embed-size" hidden title="Agrandir" aria-label="Agrandir">⤢</button>
-    <button class="ghost-btn icon-btn" id="btn-settings" title="Réglages" aria-label="Réglages">⚙</button>
-    <div class="majin-block">by Majin</div>
+    <div class="head-right">
+      <button class="sync-status is-off" id="sync-dot" title="Synchronisation désactivée" aria-label="État de la synchronisation"><span class="sync-sq" aria-hidden="true"></span><span class="sync-txt" id="sync-txt">Sur cet appareil</span></button>
+      <button class="head-btn" id="btn-install" hidden title="Installer l'application">Installer</button>
+      <button class="head-btn" id="btn-theme" title="Passer en mode sombre" aria-label="Passer en mode sombre"><svg class="svg-ico" id="theme-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button>
+      <button class="head-btn" id="btn-settings" title="Réglages" aria-label="Réglages"><svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+      <div class="majin-block">by Majin</div>
+    </div>
   </div>
 </header>
 
 <!-- ═══ Onglets ═══ -->
-<nav class="tabs" role="tablist">
-  <button class="tab is-active" data-view="taches" role="tab" aria-selected="true">Tâches <span class="tab-badge" id="badge-taches">0</span></button>
-  <button class="tab" data-view="archives" role="tab" aria-selected="false">Archives <span class="tab-badge" id="badge-archives">0</span></button>
-  <button class="tab" data-view="bord" role="tab" aria-selected="false">Tableau de bord</button>
-  <span class="tab-rail" id="tab-rail" aria-hidden="true"></span>
+<nav class="tabs">
+  <div class="tabs-in" role="tablist">
+    <button class="tab is-active" data-view="taches" role="tab" aria-selected="true">Tâches <span class="tab-badge" id="badge-taches">0</span></button>
+    <button class="tab" data-view="archives" role="tab" aria-selected="false">Archives <span class="tab-badge" id="badge-archives">0</span></button>
+    <button class="tab" data-view="bord" role="tab" aria-selected="false"><span class="tab-long">Tableau de bord</span><span class="tab-short" aria-hidden="true">Bord</span></button>
+  </div>
 </nav>
 
 <main class="app-main">
 
   <!-- ─── Vue Tâches ─── -->
-  <section class="view is-active" id="view-taches" role="tabpanel">
+  <section class="view is-active" id="view-taches" role="tabpanel" aria-label="Tâches">
     <div class="toolbar">
-      <button class="primary-btn" id="btn-new">+ Nouvelle tâche</button>
-      <div class="search-wrap">
+      <label class="search">
+        <svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--text-2)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
         <input type="search" id="q" placeholder="Rechercher un sujet, une action, une personne…" aria-label="Rechercher">
+        <kbd>/</kbd>
+      </label>
+      <button class="primary-btn" id="btn-new"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nouvelle tâche</button>
+    </div>
+
+    <div class="filters">
+      <div class="seg-group" role="group" aria-label="Filtrer par statut" id="seg-statut"></div>
+      <select class="fsel" id="f-collab" aria-label="Filtrer par collaboration"><option value="">Collaboration</option></select>
+      <select class="fsel" id="f-tag" aria-label="Filtrer par tag"><option value="">Tag</option></select>
+      <select class="fsel" id="filtre-echeance" aria-label="Filtrer par échéance">
+        <option value="">Échéance</option>
+        <option value="late">En retard</option>
+        <option value="today">Aujourd'hui</option>
+        <option value="7">Sous 7 jours</option>
+        <option value="none">Sans échéance</option>
+      </select>
+      <div class="spacer"></div>
+      <div class="seg-group" role="group" aria-label="Affichage">
+        <button class="seg" id="view-focus" data-vue="focus" aria-pressed="false" hidden>Focus</button>
+        <button class="seg is-on" id="view-liste" data-vue="liste" aria-pressed="true">Liste</button>
+        <button class="seg" id="view-calendrier" data-vue="calendrier" aria-pressed="false">Calendrier</button>
+        <button class="seg" id="view-frise" data-vue="frise" aria-pressed="false">Frise</button>
       </div>
-      <!-- Les quatre filtres sont repliés dans un <details> : en vignette, ils
-           occupaient trois rangées à eux seuls et ne laissaient voir que trois
-           tâches. Les identifiants sont inchangés, app.js n'a rien à savoir. -->
-      <details class="tb-filters" id="tbFilters">
-        <summary><span class="tbf-ic">⚙</span> Filtres<span class="tbf-count" id="tbfCount"></span></summary>
-        <div class="tbf-grid">
-          <select id="f-collab" aria-label="Filtrer par collaboration"><option value="">Toutes collaborations</option></select>
-          <select id="f-statut" aria-label="Filtrer par statut">
-            <option value="">Tous statuts</option>
-            <option value="en-cours">En cours</option>
-            <option value="en-attente">En attente</option>
-            <option value="bloquee">Bloquée</option>
-            <option value="deleguee">Déléguée</option>
-          </select>
-          <select id="f-tag" aria-label="Filtrer par tag"><option value="">Tous les tags</option></select>
-          <select id="f-echeance" aria-label="Filtrer par échéance">
-            <option value="">Toutes échéances</option>
-            <option value="late">En retard</option>
-            <option value="today">Aujourd'hui</option>
-            <option value="7">Sous 7 jours</option>
-            <option value="none">Sans échéance</option>
-          </select>
-        </div>
-      </details>
-      <div class="toolbar-end">
-        <button class="ghost-btn" id="btn-focus" hidden>Tableau</button>
-        <button class="ghost-btn" id="btn-kanban">Kanban</button>
-        <button class="ghost-btn" id="btn-columns">Colonnes</button>
-        <button class="ghost-btn" id="btn-print">Imprimer</button>
+      <button class="ibtn" id="btn-columns" title="Colonnes affichées" aria-label="Colonnes affichées"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16"></rect><path d="M9 4v16M15 4v16"></path></svg></button>
+      <button class="ibtn" id="btn-print" title="Exporter et imprimer (Ctrl+P)" aria-label="Exporter et imprimer"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"></path></svg></button>
+    </div>
+
+    <!-- Vue Focus : uniquement dans la vignette MAJIN (js/taf-majin.js) -->
+    <div class="focus-wrap" id="focus-view">
+      <div class="focus-sum" id="focus-sum" role="group" aria-label="Répartition des tâches"></div>
+      <div class="focus-add">
+        <input type="text" id="focus-add-input" placeholder="Nouvelle tâche, puis Entrée" aria-label="Ajouter une tâche">
+        <button class="primary-btn" id="focus-add-btn">Ajouter</button>
       </div>
+      <div id="focus-list"></div>
+      <p class="focus-empty" id="focus-empty" hidden>Aucune tâche avec ces filtres.</p>
     </div>
 
     <div class="table-scroll">
@@ -92,36 +110,24 @@
       </table>
     </div>
 
-    <!-- Vue Focus — n'apparaît qu'en vignette. Le tableau reste seul maître
-         sur /taf/ et en plein écran, avec tri, édition en cellule et
-         impression. On ajoute une lecture, on n'en retire aucune. -->
-    <section class="focus-wrap" id="focus-view" hidden>
-      <div class="focus-sum" id="focus-sum" role="group" aria-label="Répartition des tâches"></div>
-      <div class="focus-add">
-        <input type="text" id="focus-add-input" placeholder="Nouvelle tâche — tapez et validez…" aria-label="Ajouter une tâche">
-        <button class="primary-btn" id="focus-add-btn" aria-label="Ajouter">+</button>
-      </div>
-      <div class="focus-list" id="focus-list"></div>
-      <p class="focus-empty" id="focus-empty" hidden>Rien à afficher avec ces filtres.</p>
-    </section>
-
-    <div class="kanban-wrap" id="kanban-board"></div>
+    <div class="cal-wrap" id="cal-board"></div>
+    <div class="frise-wrap" id="frise-board"></div>
     <div class="empty" id="empty-taches" hidden>
       <div class="empty-square"></div>
       <p class="empty-title">Aucune tâche ici</p>
-      <p class="empty-text">Créez la première ligne du programme : un sujet, une collaboration, une échéance.</p>
+      <p class="empty-text">Créez une tâche, ou élargissez les filtres : un sujet, une collaboration, une échéance suffisent pour commencer.</p>
       <button class="primary-btn" data-act="new-from-empty">+ Nouvelle tâche</button>
     </div>
-    <p class="hint">Cliquez dans une cellule pour la remplir · <kbd>Tab</kbd> passe à la suivante · <kbd>Échap</kbd> annule</p>
+    <p class="hint">Cochez une tâche terminée pour l'archiver en REX · Cliquez sur un sujet pour ouvrir sa fiche, sur une autre cellule pour la modifier · <kbd>/</kbd> recherche · <kbd>N</kbd> nouvelle tâche</p>
 
     <section class="notes-box" aria-labelledby="notes-title">
-      <header class="notes-head">
+      <div class="notes-head">
         <h2 id="notes-title">Notes en attente <span class="notes-count" id="notes-count">0</span></h2>
         <p>Ce qui n'est pas encore une tâche : une idée, une relance, un point à creuser.</p>
-      </header>
+      </div>
       <div class="notes-add">
         <input type="text" id="note-input" placeholder="Noter maintenant, transformer plus tard…" aria-label="Nouvelle note">
-        <button class="primary-btn" id="note-add">Ajouter</button>
+        <button class="dark-btn" id="note-add">Ajouter</button>
       </div>
       <ul class="notes-list" id="notes-list"></ul>
       <p class="notes-empty" id="notes-empty">Rien en attente. Tout ce qui compte est déjà dans le tableau.</p>
@@ -129,17 +135,24 @@
   </section>
 
   <!-- ─── Vue Archives ─── -->
-  <section class="view" id="view-archives" role="tabpanel">
-    <div class="toolbar">
-      <div class="search-wrap">
-        <input type="search" id="q-arch" placeholder="Rechercher dans les REX…" aria-label="Rechercher dans les archives">
+  <section class="view" id="view-archives" role="tabpanel" aria-label="Archives">
+    <div class="page-head">
+      <div>
+        <h2>Retours d'expérience</h2>
+        <p>Chaque tâche archivée devient une fiche REX : ce qui a marché, ce qu'il faut retenir.</p>
       </div>
-      <select id="f-collab-arch" aria-label="Filtrer par collaboration"><option value="">Toutes collaborations</option></select>
-      <select id="f-tag-arch" aria-label="Filtrer par tag"><option value="">Tous les tags</option></select>
-      <div class="toolbar-end">
+      <div class="page-head-actions">
         <button class="primary-btn" id="btn-synth">Synthèse REX</button>
-        <button class="ghost-btn" id="btn-print-arch">Imprimer</button>
       </div>
+    </div>
+    <div class="filters">
+      <label class="search">
+        <svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--text-2)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input type="search" id="q-arch" placeholder="Rechercher dans les REX…" aria-label="Rechercher dans les archives">
+      </label>
+      <div class="seg-group" role="group" aria-label="Filtrer les REX" id="seg-rex"></div>
+      <select class="fsel" id="f-collab-arch" aria-label="Filtrer par collaboration"><option value="">Collaboration</option></select>
+      <select class="fsel" id="f-tag-arch" aria-label="Filtrer par tag"><option value="">Tag</option></select>
     </div>
     <div class="rex-list" id="rex-list"></div>
     <div class="empty" id="empty-archives" hidden>
@@ -150,36 +163,33 @@
   </section>
 
   <!-- ─── Vue Tableau de bord ─── -->
-  <section class="view" id="view-bord" role="tabpanel">
-    <div class="toolbar" style="margin-bottom:10px">
-      <div class="toolbar-end">
+  <section class="view" id="view-bord" role="tabpanel" aria-label="Tableau de bord">
+    <div class="page-head">
+      <div>
+        <h2>Tableau de bord</h2>
+        <p id="bord-date">Situation du jour</p>
+      </div>
+      <div class="page-head-actions">
         <button class="ghost-btn" id="btn-print-bord">Exporter PDF</button>
       </div>
     </div>
     <div class="kpi-row" id="kpi-row"></div>
     <div class="board-grid">
       <article class="panel">
-        <h2 class="panel-title">Activité par mois</h2>
-        <div class="months" id="chart-months"></div>
-        <div class="legend">
-          <span><i class="dot dot-orange"></i>Créées</span>
-          <span><i class="dot dot-green"></i>Archivées</span>
-        </div>
+        <div><h3 class="ptitle">Tâches actives par mois de création</h3><p class="psub">Survolez une barre pour le détail</p></div>
+        <div id="chart-months"></div>
       </article>
       <article class="panel">
-        <h2 class="panel-title">État des échéances</h2>
-        <div class="donut-wrap" id="chart-echeance"></div>
-      </article>
-      <article class="panel panel-wide">
-        <h2 class="panel-title">Top des collaborations</h2>
-        <div id="chart-top"></div>
-        <div class="legend">
-          <span><i class="dot dot-orange"></i>En cours</span>
-          <span><i class="dot dot-green"></i>Archivées</span>
-        </div>
+        <div><h3 class="ptitle">Horizon des échéances</h3><p class="psub">Tâches actives, selon le délai restant</p></div>
+        <div class="hrows" id="chart-echeance"></div>
       </article>
       <article class="panel">
-        <h2 class="panel-title">Prochaines échéances</h2>
+        <div><h3 class="ptitle">Top des collaborations</h3><p class="psub" id="top-sub">Toutes les tâches, en cours et archivées</p></div>
+        <div class="hrows" id="chart-top"></div>
+        <div class="legend"><span><i class="dot dot-orange"></i>En cours</span><span><i class="dot dot-green"></i>Archivées</span></div>
+      </article>
+      <article class="panel">
+        <div><h3 class="ptitle">Prochaines échéances</h3><p class="psub">Cliquez pour ouvrir la fiche</p></div>
         <ul class="next-list" id="next-list"></ul>
       </article>
     </div>
@@ -195,9 +205,10 @@
         <p class="sheet-eyebrow" id="sheet-eyebrow">Tâche</p>
         <h2 id="sheet-title">Détail</h2>
       </div>
+      <button class="icon-btn" id="sheet-print" title="Imprimer la fiche" aria-label="Imprimer la fiche"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"></path></svg></button>
       <button class="icon-btn" id="sheet-close" aria-label="Fermer">✕</button>
     </header>
-    <div class="sheet-body" id="sheet-body"><div class="sheet-divider" style="display:none"></div></div>
+    <div class="sheet-body" id="sheet-body"></div>
     <footer class="sheet-foot">
       <button class="danger-btn" id="sheet-delete">Supprimer</button>
       <div class="sheet-foot-end">
@@ -235,11 +246,11 @@
         </div>
         <div id="sync-active" hidden>
           <p class="cfg-note">Espace <code id="sync-fingerprint"></code> · <span id="sync-state"></span></p>
+          <p class="cfg-note" id="captures-state"></p>
           <div class="cfg-actions">
             <button class="ghost-btn" id="btn-sync-now">Synchroniser maintenant</button>
             <button class="danger-btn" id="btn-sync-off">Désactiver</button>
           </div>
-          <p class="cfg-note" id="sync-diag" hidden style="color:#c0392b;word-break:break-word;"></p>
         </div>
         <p class="cfg-note">Perdu votre code ? Il est irrécupérable : notez-le dans votre gestionnaire de mots de passe.</p>
       </section>
@@ -277,6 +288,13 @@
       <section class="cfg-block">
         <h3>Confort</h3>
         <label class="switch-row"><input type="checkbox" id="cfg-sound"><span>Son de validation à l'archivage</span></label>
+        <label class="field-row"><span>Apparence</span>
+          <select id="cfg-theme">
+            <option value="auto">Comme le système</option>
+            <option value="clair">Mode clair</option>
+            <option value="sombre">Mode sombre</option>
+          </select>
+        </label>
         <label class="switch-row"><input type="checkbox" id="cfg-dense"><span>Affichage compact</span></label>
         <label class="switch-row"><input type="checkbox" id="cfg-intro"><span>Ouverture animée au lancement</span></label>
         <label class="switch-row"><input type="checkbox" id="cfg-introson"><span>Marimba à l'ouverture</span></label>
@@ -284,13 +302,15 @@
       </section>
       <section class="cfg-block">
         <h3>Mes données</h3>
-        <p class="cfg-note">Tout est stocké dans ce navigateur. Exportez pour sauvegarder ou changer d'appareil.</p>
+        <p class="cfg-note">Tout est stocké dans ce navigateur. Exportez pour sauvegarder ou changer d'appareil : l'export JSON peut emporter les captures d'écran, l'import les restaure.</p>
         <div class="cfg-actions">
+          <button class="primary-btn" id="cfg-export-open">Exporter et imprimer…</button>
           <button class="ghost-btn" id="cfg-export">Exporter (JSON)</button>
           <button class="ghost-btn" id="cfg-csv">Exporter (CSV)</button>
           <button class="ghost-btn" id="cfg-import">Importer…</button>
           <input type="file" id="file-import" accept=".json,.csv,.txt,application/json,text/csv" hidden>
         </div>
+        <label class="switch-row"><input type="checkbox" id="cfg-export-images" checked><span>Inclure les captures d'écran dans l'export JSON · <small id="export-images-info"></small></span></label>
         <h4 class="cfg-sub">Ajouter des tâches en lot</h4>
         <p class="cfg-note">Téléchargez le modèle, complétez-le dans votre tableur, puis réimportez-le. Une ligne par tâche ; seule la colonne Sujet est obligatoire.</p>
         <div class="cfg-actions">
@@ -329,6 +349,35 @@
   </section>
 </div>
 
+<!-- ═══ Exporter et imprimer ═══ -->
+<div class="export-backdrop" id="export-backdrop" hidden>
+  <section class="export-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <header class="export-head">
+      <div>
+        <h2 id="export-title">Exporter et imprimer</h2>
+        <p>Un seul endroit pour tous vos documents TAF.</p>
+      </div>
+      <button class="icon-btn" id="export-close" aria-label="Fermer">✕</button>
+    </header>
+    <div class="export-body">
+      <div class="export-docs"><span class="lbl">Document</span><div id="export-docs" style="display:flex;flex-direction:column;gap:10px"></div></div>
+      <div class="export-side">
+        <div class="export-opts" id="export-opts"></div>
+        <div class="export-preview">
+          <span class="lbl">Aperçu</span>
+          <div class="pv-stage"><div class="pv-page" id="export-pv"></div></div>
+          <span class="pv-info" id="export-info"></span>
+        </div>
+      </div>
+    </div>
+    <footer class="export-foot">
+      <p class="hint">Raccourci : <kbd>Ctrl</kbd> + <kbd>P</kbd> ouvre cette fenêtre</p>
+      <button class="ghost-btn" id="export-cancel">Annuler</button>
+      <button class="primary-btn" id="export-go">Exporter</button>
+    </footer>
+  </section>
+</div>
+
 <!-- ═══ Zone d'impression ═══ -->
 <div id="print-area" aria-hidden="true"></div>
 
@@ -336,6 +385,16 @@
 <div class="toast-stack" id="toasts" aria-live="polite"></div>
 
 <script src="intro.js"></script>
+<!-- Pièces jointes : liens internet, captures d'écran, REX avant / après, sauvegarde avec images -->
+<script src="js/taf-liens.js"></script>
+<script src="js/taf-images.js"></script>
+<script src="js/taf-captures-db.js"></script>
+<script src="js/taf-captures-sync.js"></script>
+<script src="js/taf-pieces-jointes.js"></script>
+<script src="js/taf-rex-captures.js"></script>
+<script src="js/taf-sauvegarde.js"></script>
+<!-- Pont avec MAJIN : vignette, vue Focus, échanges avec l'assistant -->
+<script src="js/taf-majin.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

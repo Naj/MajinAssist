@@ -3,7 +3,7 @@
 //
 // Route : GET /api/majin/ics-proxy?url=<flux .ics>
 //
-// Google Calendar ne renvoie pas d'en-tête CORS sur ses flux ICS : le
+// Outlook ne renvoie pas d'en-tête CORS sur ses agendas publiés : le
 // navigateur refuse donc de les lire directement. Ce proxy relaie la requête
 // côté serveur, où la politique d'origine ne s'applique pas.
 //
@@ -14,9 +14,8 @@
 // Liste blanche d'hôtes. Sans elle, l'URL publique du proxy permettrait à
 // n'importe qui de faire émettre des requêtes arbitraires par votre domaine.
 const HOTES_AUTORISES = [
-  'calendar.google.com',
-  'www.google.com',
   'outlook.office365.com',
+  'outlook.office.com',
   'outlook.live.com',
   'p01-calendars.icloud.com',
   'caldav.icloud.com',
@@ -77,8 +76,8 @@ export async function onRequestGet(context) {
     // Sans ce contrôle, MAJIN afficherait « 0 événement » au lieu de la cause.
     if (!/BEGIN:VCALENDAR/i.test(corps)) {
       return erreur(
-        "La réponse n'est pas un flux ICS. L'adresse privée a peut-être été " +
-        "régénérée côté Google : reprenez-la dans les paramètres de l'agenda.", 502);
+        "La réponse n'est pas un agenda. La publication a peut-être été arrêtée " +
+        "dans Outlook : reprenez le lien ICS, pas le lien HTML.", 502);
     }
 
     return texte(corps);

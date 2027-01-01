@@ -1,0 +1,80 @@
+/* TAF dans MAJIN : vignette, plein écran et vue Focus.
+   Rien ici ne s'applique à /taf/ ouvert seul (html.is-embed est posé par js/taf-majin.js). */
+.focus-wrap{display:none}
+body[data-vue="focus"] .focus-wrap{display:block}
+body[data-vue="focus"] .table-scroll,body[data-vue="focus"] .hint,body[data-vue="focus"] .notes-box,
+body[data-vue="focus"] #btn-columns,body[data-vue="focus"] #btn-new,body[data-vue="focus"] #seg-statut{display:none}
+
+/* Le noir pur de TAF trancherait dans le verre sombre de MAJIN */
+html.is-embed[data-theme="dark"]{
+  --bg:#121017;--surface:#121017;--bg-soft:#1d1a23;--sheet:#1a171f;--hover:#25212c;--line:#3a3541;
+  --input-bg:#0d0b11;--text-2:#b7b0bc;--text-3:#a09aa6;--head-bg:#121017;
+}
+html.is-embed .majin-block,html.is-embed #btn-install,html.is-embed #btn-theme{display:none}
+html.is-embed{scrollbar-width:thin;scrollbar-color:var(--field) transparent}
+
+/* Vignette : MAJIN affiche déjà le titre et le compteur, l'en-tête rejoint les onglets */
+html.is-vignette{--gutter:14px}
+html.is-vignette .app-head{position:absolute;right:0;left:auto;top:0;background:none;border:0;color:var(--text);padding:0;z-index:20}
+html.is-vignette .app-head-in{padding:0 8px;height:44px;flex-wrap:nowrap}
+html.is-vignette .logo-square,html.is-vignette .head-titles,html.is-vignette .sync-txt{display:none}
+html.is-vignette .head-right{gap:2px;flex-wrap:nowrap}
+html.is-vignette .head-btn{height:36px;width:auto;padding:0 10px;border:0;color:var(--text);font-size:13px}
+html.is-vignette .head-btn:hover{background:var(--hover)}
+html.is-vignette .sync-status{width:32px;height:36px;padding:0;justify-content:center;border:0}
+html.is-vignette .tabs-in{gap:18px;padding-right:180px;flex-wrap:nowrap}
+html.is-vignette .tab{flex:none;height:44px;font-size:14px;white-space:nowrap}
+html.is-vignette .tab-long{display:none}
+html.is-vignette .tab-short{display:inline}
+html.is-vignette .app-main{padding:12px var(--gutter) 20px}
+html.is-vignette .view.is-active{gap:10px}
+html.is-vignette .search{height:40px;flex:1 1 200px}
+html.is-vignette .search kbd,html.is-vignette .hint{display:none}
+html.is-vignette #btn-new{position:static;height:40px;font-size:14px;box-shadow:none;padding:0 14px}
+html.is-vignette .toolbar{flex-wrap:nowrap}
+html.is-vignette .filters{gap:8px}
+html.is-vignette .filters .seg-group[aria-label="Affichage"]{order:-1}
+html.is-vignette .filters .seg,html.is-vignette .fsel{height:36px;font-size:13px}
+html.is-vignette .ibtn{width:36px;height:36px}
+html.is-vignette .page-head h2{font-size:22px;line-height:28px}
+
+/* Vue Focus */
+.focus-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-height:44px;padding:8px 12px;background:var(--bg-soft);border:1px solid transparent;font-size:13px;line-height:18px;color:var(--text-2);text-align:left}
+.fsum b{font-size:21px;line-height:24px;color:var(--text)}
+.fsum.is-late b{color:var(--o-orange)}
+html[data-theme="light"] .fsum.is-late b{color:#c25700}
+.fsum:hover{border-color:var(--field)}
+.fsum[aria-pressed="true"]{border-color:var(--o-orange)}
+.focus-add{display:flex;gap:8px;margin:10px 0 4px}
+.focus-add input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--field);background:var(--input-bg);color:var(--text);font-size:14px}
+.focus-add .primary-btn{height:40px;padding:0 14px;font-size:14px}
+.fgrp-h{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:8px 0 4px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--text-2);text-align:left}
+.fgrp-h::after{content:"";width:7px;height:7px;margin:-3px 6px 0 auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fgrp-h[aria-expanded="false"]::after{transform:rotate(-45deg);margin-top:0}
+.fgrp-h span{font-weight:400}
+.fgrp-retard .fgrp-h{color:var(--o-orange)}
+html[data-theme="light"] .fgrp-retard .fgrp-h{color:#b34f00}
+.fgrp-ok{margin:0;padding:8px 0;font-size:14px;color:var(--text-2)}
+.frow{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.frow:hover{background:var(--hover)}
+.frow-ok{width:36px;height:44px;flex:none;display:grid;place-items:center}
+.frow-ok::before{content:"";width:16px;height:16px;border:2px solid var(--field)}
+.frow-ok:hover::before{border-color:var(--o-green);background:var(--o-green)}
+.frow-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:7px 8px 7px 0;text-align:left}
+.frow-mid{flex:1;min-width:0}
+.frow-s,.frow-m{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow-s{font-size:15px;line-height:20px;font-weight:700}
+.frow-m{font-size:13px;line-height:17px;color:var(--text-2)}
+.frow-d{flex:none;font-size:13px;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.fgrp-retard .frow-d{color:var(--o-orange);font-weight:700}
+html[data-theme="light"] .fgrp-retard .frow-d{color:#b34f00}
+.frow-b{flex:none;width:92px;display:flex;align-items:center;gap:6px;font-size:13px}
+.frow-b i{width:9px;height:9px;flex:none}
+.focus-empty{padding:16px 0;color:var(--text-2)}
+@media(max-width:560px){
+  .frow-b{display:none}
+  .focus-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.is-vignette .tabs-in{gap:12px;padding-right:150px}
+  html.is-vignette .filters .fsel{display:none}
+}
