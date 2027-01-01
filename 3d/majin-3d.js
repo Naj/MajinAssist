@@ -9,6 +9,8 @@
  * propre à chaque machine : localStorage majin_3d, jamais synchronisé.
  *
  * Ajouter un thème : une entrée dans SCENES (couleurs + construire).
+ * Le fond du dragon est dans majin-dragon.js, les écrans de veille en 3D dans
+ * majin-veilles.js. Les deux se servent des outils de l'atelier ci-dessous.
  */
 (function () {
   'use strict';
@@ -16,7 +18,7 @@
   var CLE = 'majin_3d', MODES = ['plat', 'doux', 'immersif'];
   var calme = matchMedia('(prefers-reduced-motion:reduce)');
   var souris = matchMedia('(hover:hover) and (pointer:fine)').matches;
-  var mode = lire(CLE), theme = 'nexus', voix = false;
+  var mode = lire(CLE), theme = 'dragon', voix = false;
   if (MODES.indexOf(mode) === -1) mode = innerWidth < 760 ? 'doux' : 'immersif';
   var moteur = null, panne = '', chargement = null, mx = 0, my = 0;
 
@@ -63,32 +65,132 @@
         var m = a.mesh(g, geo, new T.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, flatShading: true }));
         var f = a.mesh(g, geo, a.fil(arete, .13));
         m.position.set(0, -7.2, -18); f.position.copy(m.position); f.position.y += .03;
+      },
+
+      // Bruit doux et bruit en couches, à placer en tête d'un shader.
+      GL: `
+        float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+        float bruit(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+          return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+        float fbm(vec3 p){float s=0.,k=.5;for(int i=0;i<4;i++){s+=k*bruit(p);p=p*2.03+1.7;k*=.5;}return s;}
+      `,
+      // Matière écrite en shader. uT (temps, en secondes) est toujours fourni.
+      shader: function (vs, fs, u, o) {
+        var un = { uT: { value: 0 } };
+        Object.keys(u || {}).forEach(function (k) { un[k] = { value: u[k] && u[k].isColor ? u[k] : typeof u[k] === 'string' ? new T.Color(u[k]) : u[k] }; });
+        return new T.ShaderMaterial(Object.assign({ uniforms: un, vertexShader: a.GL + vs, fragmentShader: a.GL + fs }, o));
+      },
+      additif: function (o) { return Object.assign({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }, o); },
+      // Ciel : une grande sphère. « corps » calcule la couleur c selon la direction d.
+      ciel: function (g, corps, u) {
+        var m = a.shader('varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+          'varying vec3 vD;uniform float uT;' + Object.keys(u || {}).map(function (k) { return 'uniform ' + (typeof u[k] === 'number' ? 'float ' : 'vec3 ') + k + ';'; }).join('') +
+          'void main(){vec3 d=normalize(vD),c=vec3(0.);' + corps + 'gl_FragColor=vec4(c,1.);}', u, { side: T.BackSide, depthWrite: false });
+        var o = a.mesh(g, new T.SphereGeometry(95, 32, 20), m); o.renderOrder = -10; o.frustumCulled = false; return m;
+      },
+      // Grains animés par la carte graphique. un(i) donne [x, y, z, taille, hasard] ;
+      // « bouge » est un bout de GLSL qui modifie p (position), c (couleur) et o (opacité).
+      points: function (g, nb, un, bouge, c1, c2) {
+        var p = new Float32Array(nb * 3), q = new Float32Array(nb * 2);
+        for (var i = 0; i < nb; i++) { var v = un(i, nb); p.set(v.slice(0, 3), i * 3); q[i * 2] = v[3] || .1; q[i * 2 + 1] = v[4] === undefined ? Math.random() : v[4]; }
+        var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p, 3)); geo.setAttribute('aQ', new T.BufferAttribute(q, 2));
+        var m = a.shader('attribute vec2 aQ;uniform float uT,uH;uniform vec3 uC1,uC2;varying vec4 vC;void main(){vec3 p=position,c=mix(uC1,uC2,aQ.y);float o=1.,h=aQ.y;' + bouge +
+          'vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aQ.x*uH/max(.5,-mv.z),0.,90.);vC=vec4(c,o);}',
+          'varying vec4 vC;void main(){float d=length(gl_PointCoord-.5)*2.;float k=pow(max(0.,1.-d),1.8);gl_FragColor=vec4(vC.rgb*vC.a*k,1.);}',
+          { uC1: new T.Color(c1), uC2: new T.Color(c2 === undefined ? c1 : c2), uH: innerHeight * 1.1 }, a.additif());
+        var o = new T.Points(geo, m); o.frustumCulled = false; g.add(o); return m;
+      },
+      // Nuages en volume : des bouffées toujours tournées vers la caméra, éclairées
+      // par le dessus et, à chaque éclair, de l'intérieur.
+      nuages: function (g, nb, zone, taille, haut, bas) {
+        var tex = a.toile(128, 128, function (x) {
+          for (var i = 0; i < 60; i++) {
+            var t = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 36, X = 64 + Math.cos(t) * r, Y = 64 + Math.sin(t) * r * .8, R = 8 + Math.random() * 18;
+            var f = x.createRadialGradient(X, Y, 0, X, Y, R); f.addColorStop(0, 'rgba(255,255,255,.3)'); f.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = f; x.fillRect(0, 0, 128, 128);
+          }
+        });
+        var c = [], k = [], h = [], ix = [], l = [];
+        for (var i = 0; i < nb; i++) l.push([(Math.random() - .5) * zone[0], (Math.random() - .5) * zone[1], (Math.random() - .5) * zone[2], Math.random()]);
+        l.sort(function (x, y) { return x[2] - y[2]; }).forEach(function (v, i) {
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { c.push(v[0], v[1], v[2]); k.push(q[0], q[1]); h.push(v[3]); });
+          ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+        });
+        var geo = new T.BufferGeometry(); geo.setIndex(ix);
+        geo.setAttribute('position', new T.Float32BufferAttribute(c, 3)); geo.setAttribute('aK', new T.Float32BufferAttribute(k, 2)); geo.setAttribute('aH', new T.Float32BufferAttribute(h, 1));
+        var m = a.shader(`attribute vec2 aK;attribute float aH;uniform float uT,uL,uS;varying vec2 vK,vR;varying float vH,vB;varying vec3 vP;
+          void main(){vec3 p=position;p.x=mod(p.x+uT*(.25+aH*.35)+uL*.5,uL)-uL*.5;vB=smoothstep(.5,.4,abs(p.x/uL));
+          float s=uS*(.6+aH*.8),t=aH*6.28+uT*.03*(aH-.5);vK=aK;vR=mat2(cos(t),sin(t),-sin(t),cos(t))*aK;vH=aH;
+          vec4 mv=modelViewMatrix*vec4(p,1.);mv.xy+=aK*s*vec2(1.5,.85);vP=(modelMatrix*vec4(p,1.)).xyz+vec3(aK*s,0.);
+          vB*=smoothstep(2.,9.,-mv.z);gl_Position=projectionMatrix*mv;}`,
+          `uniform sampler2D uTex;uniform vec3 uHaut,uBas,uFeu;uniform vec4 uEcl;uniform float uO;varying vec2 vK,vR;varying float vH,vB;varying vec3 vP;
+          void main(){float d=texture2D(uTex,vR*.5+.5).a;float al=smoothstep(.05,.9,d)*smoothstep(1.,.35,length(vK))*vB*uO;
+          vec3 c=mix(uBas,uHaut,clamp(vK.y*.5+.45+(d-.5)*.5,0.,1.));
+          c+=uFeu*uEcl.w*(.15+1.6/(1.+.05*dot(vP-uEcl.xyz,vP-uEcl.xyz)))*(.4+d*.6);gl_FragColor=vec4(c,al);}`,
+          { uTex: tex, uL: zone[0], uS: taille, uHaut: new T.Color(haut), uBas: new T.Color(bas), uFeu: new T.Color(0xbcd4ff), uEcl: new T.Vector4(0, 0, 0, 0), uO: .6 }, { transparent: true, depthWrite: false });
+        var o = a.mesh(g, geo, m); o.frustumCulled = false; o.maj = m; return o;
+      },
+      // Éclairs : quelques tracés ramifiés, tirés un par un. Un tir s'éteint en
+      // douceur et ne se répète jamais vite : aucun clignotement.
+      foudre: function (g, nb, c, ep) {
+        var tirs = [];
+        function trait(P, A, B, e, prof) {
+          var pts = [A, B];
+          for (var n = 0; n < 6; n++) {
+            var q = [pts[0]];
+            for (var i = 1; i < pts.length; i++) {
+              var u = pts[i - 1], w = pts[i], j = u.distanceTo(w) * .17;
+              q.push(new T.Vector3((u.x + w.x) / 2 + (Math.random() - .5) * j * 2, (u.y + w.y) / 2 + (Math.random() - .5) * j, (u.z + w.z) / 2 + (Math.random() - .5) * j), w);
+            }
+            pts = q;
+          }
+          for (i = 1; i < pts.length; i++) {
+            var a0 = pts[i - 1], b0 = pts[i], dx = b0.x - a0.x, dy = b0.y - a0.y, L = Math.hypot(dx, dy) || 1, k0 = 1 - (i - 1) / pts.length * .7, k1 = 1 - i / pts.length * .7;
+            var nx = -dy / L * e, ny = dx / L * e;
+            P.push(a0.x - nx * k0, a0.y - ny * k0, a0.z, a0.x + nx * k0, a0.y + ny * k0, a0.z, b0.x + nx * k1, b0.y + ny * k1, b0.z, a0.x - nx * k0, a0.y - ny * k0, a0.z, b0.x + nx * k1, b0.y + ny * k1, b0.z, b0.x - nx * k1, b0.y - ny * k1, b0.z);
+            if (prof && Math.random() < .09) trait(P, a0, new T.Vector3(a0.x + (Math.random() - .5) * 7, a0.y - 1.5 - Math.random() * 4, a0.z), e * .5, prof - 1);
+          }
+        }
+        for (var i = 0; i < nb; i++) {
+          var P = []; trait(P, new T.Vector3(0, 9, 0), new T.Vector3((Math.random() - .5) * 6, -9, 0), ep || .07, 1);
+          var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+          var o = a.mesh(g, geo, a.lueur(c, 0)); o.visible = false; o.frustumCulled = false; tirs.push(o);
+        }
+        var vif = 0, cours = null, pos = new T.Vector3();
+        return {
+          pos: pos,
+          tirer: function (x, y, z, ech, rot) { if (vif > .05) return; cours = tirs[Math.random() * nb | 0]; cours.position.set(x, y, z); cours.scale.setScalar(ech || 1); cours.rotation.z = rot || 0; cours.visible = true; pos.copy(cours.position); vif = 1; },
+          maj: function (dt) { vif = Math.max(0, vif - dt * 1.5); if (cours) { cours.material.opacity = Math.pow(vif, 1.4); if (!vif) { cours.visible = false; cours = null; } } return vif * vif; }
+        };
+      },
+      // Lumière qui bave autour des zones vives. Calculée au quart de la taille.
+      eclat: function (R, force, seuil) {
+        var op = { depthBuffer: false }, src = new T.WebGLRenderTarget(4, 4), b1 = new T.WebGLRenderTarget(4, 4, op), b2 = new T.WebGLRenderTarget(4, 4, op);
+        var vs = 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', S = new T.Scene(), C = new T.Camera();
+        var flou = a.shader(vs, 'varying vec2 vU;uniform sampler2D uS;uniform vec2 uD;uniform float uMin;void main(){vec3 s=vec3(0.);float k=0.;for(int i=-6;i<=6;i++){float f=float(i),w=exp(-f*f*.06);vec3 x=texture2D(uS,vU+uD*f).rgb;s+=max(vec3(0.),x-uMin)*w;k+=w;}gl_FragColor=vec4(s/k,1.);}', { uS: null, uD: new T.Vector2(), uMin: seuil }, { depthTest: false, depthWrite: false });
+        var pose = a.shader(vs, 'varying vec2 vU;uniform sampler2D uS;uniform float uF;void main(){gl_FragColor=vec4(texture2D(uS,vU).rgb*uF,0.);}', { uS: null, uF: force }, { depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
+        var q = a.mesh(S, new T.PlaneGeometry(2, 2), flou), L = 4, H = 4; q.frustumCulled = false;
+        function passe(de, vers, x, y, min) { q.material = flou; flou.uniforms.uS.value = de.texture; flou.uniforms.uD.value.set(x / L, y / H); flou.uniforms.uMin.value = min; R.setRenderTarget(vers); R.render(S, C); }
+        return {
+          taille: function (l, h) { L = Math.max(2, l / 4 | 0); H = Math.max(2, h / 4 | 0); [src, b1, b2].forEach(function (r) { r.setSize(L, H); }); },
+          rendre: function (sc, cam) {
+            R.setRenderTarget(src); R.clear(); R.render(sc, cam);
+            passe(src, b1, 1, 0, seuil); passe(b1, b2, 0, 1, 0); passe(b2, b1, 2.6, 0, 0); passe(b1, b2, 0, 2.6, 0);
+            R.setRenderTarget(null); q.material = pose; pose.uniforms.uS.value = b2.texture;
+            var ac = R.autoClear; R.autoClear = false; R.render(S, C); R.autoClear = ac;
+          },
+          vider: function () { [src, b1, b2, flou, pose, q.geometry].forEach(function (o) { o.dispose(); }); }
+        };
       }
     };
     return a;
   }
 
-  /* construire(T, noyau, decor, a) remplit deux groupes : « noyau » (suit la
+  /* construire(T, noyau, decor, a, immersif) remplit deux groupes : « noyau » (suit la
      voix) et « decor ». Elle rend la matière du cœur, et anime(s, ts, v) où s
-     est la vitesse voulue et v le niveau de voix, de 0 à 1. */
+     est la vitesse voulue et v le niveau de voix, de 0 à 1. En option :
+     clair(oui) pour le thème clair, eclat (force) pour la lumière qui bave. */
   var SCENES = {
-    nexus: {
-      fond: 0x060509, cle: 0xffe0d8, coeur: 0xe24b4a, voix: 0xa78bfa,
-      grains: { c: 0xffc9c0, sens: 0, taille: .09 }, sol: [0xe24b4a, 0x5a2230],
-      construire: function (T, n, d, a) {
-        var c = a.mesh(n, new T.IcosahedronGeometry(1.5, 1), a.mat(0xe24b4a, 0x7a1518, { flatShading: true, metalness: .5, roughness: .25 }));
-        var cage = a.mesh(n, new T.IcosahedronGeometry(2.5, 1), a.fil(0xa78bfa, .4));
-        var an = [3.5, 4.4, 5.5].map(function (r, i) {
-          var o = a.mesh(n, new T.TorusGeometry(r, .05 + i * .015, 8, i === 1 ? 6 : 120), a.mat([0xe24b4a, 0xa78bfa, 0xff7900][i], [0x5c1214, 0x35246b, 0x5a2500][i]));
-          o.rotation.set(1.1 + i * .5, i * .9, 0); return o;
-        });
-        return { coeur: c, anime: function (s) {
-          c.rotation.y += .006 * s; c.rotation.x += .003 * s; cage.rotation.y -= .004 * s;
-          an.forEach(function (o, i) { o.rotation.z += .004 * s; o.rotation.x += .002 * s * (i % 2 ? 1 : -1); });
-        } };
-      }
-    },
-
     // Sphère d'ambre à quatre étoiles, six sphères en orbite, aura qui monte.
     dbz: {
       fond: 0x0b0501, cle: 0xfff0c8, coeur: 0xff8a1a, voix: 0xffe14a,
@@ -226,16 +328,17 @@
     var lum = new T.PointLight(0xffffff, 1.6, 60), dens = Math.min(devicePixelRatio || 1, 1.5);
     lum.position.set(6, 8, 10); sc.add(lum, new T.AmbientLight(0x8a7a86, .75));
     R.setClearColor(0, 0); cam.position.set(0, 1, 15);
-    var S = null, actuel = '', raf = 0, dernier = 0, lents = 0, vus = 0, niveau = 0, v1 = new T.Color(), v2 = new T.Color();
+    var S = null, actuel = '', raf = 0, dernier = 0, lents = 0, vus = 0, niveau = 0, nette = false, v1 = new T.Color(), v2 = new T.Color(), bave = null;
 
     function taille() {
       R.setPixelRatio(dens); R.setSize(innerWidth, innerHeight, false);
       cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+      if (bave) bave.taille(innerWidth * dens, innerHeight * dens);
     }
     function vider(g) {
       g.traverse(function (o) {
         if (o.geometry) o.geometry.dispose();
-        [].concat(o.material || []).forEach(function (m) { if (m.alphaMap) m.alphaMap.dispose(); m.dispose(); });
+        [].concat(o.material || []).forEach(function (m) { if (m.alphaMap) m.alphaMap.dispose(); if (m.uniforms && m.uniforms.uTex) m.uniforms.uTex.value.dispose(); m.dispose(); });
       });
       sc.remove(g);
     }
@@ -253,7 +356,9 @@
       var d = SCENES[theme];
       S = { d: d, noyau: new T.Group(), decor: new T.Group(), k: 1 };
       sc.add(S.noyau, S.decor); sc.fog = new T.FogExp2(d.fond, d.sol ? .035 : .022); lum.color.setHex(d.cle);
-      S.p = d.construire(T, S.noyau, S.decor, a);
+      S.p = d.construire(T, S.noyau, S.decor, a, mode === 'immersif');
+      if (bave) { bave.vider(); bave = null; }
+      if (S.p.eclat && mode === 'immersif') bave = a.eclat(R, S.p.eclat, .5);
       S.grains = grains(d.grains, mode === 'immersif'); S.decor.add(S.grains);
       if (d.sol) { S.sol = new T.GridHelper(120, 60, d.sol[0], d.sol[1]); S.sol.position.y = -7; S.decor.add(S.sol); }
       actuel = theme + mode; eclairer();
@@ -261,7 +366,7 @@
     function eclairer() {
       // Sur le thème clair, des grains pâles disparaîtraient.
       var clair = document.documentElement.classList.contains('light');
-      if (S) { S.grains.material.color.setHex(clair ? 0x8a4a5a : S.d.grains.c); sc.fog.color.setHex(clair ? 0xeceaf3 : S.d.fond); }
+      if (S) { S.grains.material.color.setHex(clair ? 0x8a4a5a : S.d.grains.c); sc.fog.color.setHex(clair ? 0xeceaf3 : S.d.fond); if (S.p.clair) S.p.clair(clair); nette = clair; }
     }
     function bouger(s, ts) {
       S.p.anime(s, ts, niveau);
@@ -288,6 +393,8 @@
       cam.position.y += (1 - my * amp * .6 - cam.position.y) * .05;
       cam.position.z += ((zen ? 12 : 15) - cam.position.z) * (fige ? 1 : .06);
       cam.lookAt(0, 0, 0); R.render(sc, cam);
+      // Sur fond clair, tout baverait : on s'en passe.
+      if (bave && !nette) bave.rendre(sc, cam);
     }
     function utile() {
       return !document.hidden && !(typeof standbyActive !== 'undefined' && standbyActive) &&
@@ -312,11 +419,16 @@
     };
   }
 
+  var biblio = null;
+  function three() {
+    if (!biblio) biblio = new Promise(function (ok, non) {
+      if (window.THREE) return ok(window.THREE);
+      var s = document.createElement('script'); s.src = '/3d/three.min.js'; s.onload = function () { ok(window.THREE); }; s.onerror = function () { biblio = null; non(); }; document.head.appendChild(s);
+    });
+    return biblio;
+  }
   function charger() {
-    if (!chargement) chargement = new Promise(function (ok, non) {
-      if (window.THREE) return ok();
-      var s = document.createElement('script'); s.src = '/3d/three.min.js'; s.onload = ok; s.onerror = non; document.head.appendChild(s);
-    }).then(function () { moteur = creer(window.THREE); });
+    if (!chargement) chargement = three().then(function (T) { moteur = creer(T); });
     return chargement;
   }
 
@@ -368,20 +480,27 @@
     t.style.setProperty('--lx', (x * 100).toFixed(0) + '%'); t.style.setProperty('--ly', (y * 100).toFixed(0) + '%');
   }
 
+  // Nexus a laissé la place au dragon : les machines qui l'avaient choisi, ou qui
+  // le reçoivent encore par la synchronisation, suivent sans rien régler.
+  function actuelle(t) { return t === 'nexus' ? 'dragon' : t || ''; }
+
   window.MAJIN3D = {
-    regler: function (m) { if (MODES.indexOf(m) === -1) return; mode = m; try { localStorage.setItem(CLE, m); } catch (e) { /* indisponible */ } reposer(); appliquer(); },
-    theme: function (t) { theme = t || ''; appliquer(); },
+    regler: function (m) { if (MODES.indexOf(m) === -1) return; mode = m; try { localStorage.setItem(CLE, m); } catch (e) { /* indisponible */ } reposer(); appliquer(); if (window.renderStandbyThemes) window.renderStandbyThemes(); },
+    theme: function (t) { theme = actuelle(t); appliquer(); },
     parle: function (v) { voix = !!v; },
     couleurs: function () { if (moteur) moteur.eclairer(); },
-    etat: function () { return { mode: mode, theme: theme, panne: panne }; }
+    etat: function () { return { mode: mode, theme: theme, panne: panne }; },
+    // Pour majin-dragon.js et majin-veilles.js.
+    scenes: SCENES, three: three, atelier: atelier
   };
 
   addEventListener('load', function () {
-    // Rien de choisi : Nexus. Une image personnelle ou « aucun fond » est respectée.
-    theme = lire('majin_wallpaper') ? '' : lire('majin_wallpaper_fx') || 'nexus';
+    // Rien de choisi : le dragon. Une image personnelle ou « aucun fond » est respectée.
+    theme = lire('majin_wallpaper') ? '' : actuelle(lire('majin_wallpaper_fx') || 'dragon');
     addEventListener('pointermove', pencher, { passive: true });
     document.documentElement.addEventListener('pointerleave', reposer);
     document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mode3d]'); if (b) window.MAJIN3D.regler(b.dataset.mode3d); });
     appliquer();
+    if (window.renderStandbyThemes) window.renderStandbyThemes(); // aperçus des veilles en 3D
   });
 })();
