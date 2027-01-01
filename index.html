@@ -249,9 +249,14 @@ body>*{position:relative;z-index:1;}
 .note-row:hover .note-del{opacity:1;}
 .palette-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;cursor:pointer;}
 .palette-row i{font-size:18px;color:var(--r);flex-shrink:0;width:22px;text-align:center;}
-.palette-row.active,.palette-row:hover{background:rgba(226,74,74,0.1);}
+.palette-row.active{background:rgba(226,74,74,0.16);}
 .palette-row-name{font-size:13px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .palette-row-cat{font-size:11px;color:var(--mut);}
+.palette-genre{flex-shrink:0;font-size:11px;font-weight:700;color:var(--mut);border:1px solid var(--bor);border-radius:20px;padding:2px 9px;}
+.palette-vide{padding:24px;text-align:center;color:var(--mut);font-size:13px;}
+#paletteMsg{position:fixed;left:50%;bottom:64px;z-index:99999;display:flex;align-items:center;gap:14px;max-width:min(560px,90vw);padding:11px 16px;border-radius:12px;background:var(--s2);border:1px solid var(--r);color:var(--txt);font-size:13px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:0;visibility:hidden;transform:translate(-50%,10px);transition:opacity .2s,transform .2s,visibility .2s;}
+#paletteMsg.vu{opacity:1;visibility:visible;transform:translate(-50%,0);}
+#paletteMsg button{flex-shrink:0;font:700 13px var(--font);color:var(--txt);background:none;border:1px solid var(--bor);border-radius:8px;padding:5px 12px;cursor:pointer;}
 
 /* MÉTÉO */
 .temp-big{font-family:var(--fonthud);font-size:clamp(24px,4vw,40px);font-weight:900;line-height:1;}
@@ -1775,7 +1780,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 <div class="inp-bar">
   <i class="ti ti-sparkles inp-icon"></i>
   <input class="main-input" id="mainInput" placeholder="MAJIN attend tes instructions…" onkeydown="if(event.key==='Enter')send()"/>
-  <button class="send-btn" id="appSearchBtn" onclick="openSearchPalette()" title="Rechercher une application (Ctrl+K)" style="background:var(--s2);border:1.5px solid var(--bor);color:var(--txt);padding:9px 12px;"><i class="ti ti-search"></i></button>
+  <button class="send-btn" id="appSearchBtn" onclick="PALETTE.ouvrir()" title="Rechercher ou commander MAJIN (Ctrl+K)" style="background:var(--s2);border:1.5px solid var(--bor);color:var(--txt);padding:9px 12px;"><i class="ti ti-search"></i></button>
   <button class="send-btn" id="searchBtn" onclick="sendWithSearch()" title="Recherche web + IA" style="background:#4285f4;padding:9px 14px;display:none;"><i class="ti ti-world-search"></i></button>
   <button class="send-btn" id="sendBtn" onclick="send()">Envoyer</button>
 </div>
@@ -2539,13 +2544,13 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
   </div>
 </div>
 
-<div class="modal" id="searchPaletteModal">
+<div class="modal" id="searchPaletteModal" style="z-index:99998;">
   <div class="modal-box wide">
-    <div class="modal-title"><i class="ti ti-search" style="color:var(--r);margin-right:8px;"></i> Rechercher une application<button class="modal-close" onclick="closeSearchPalette()">✕</button></div>
-    <input id="paletteInput" placeholder="Tapez pour filtrer toutes vos applications…" autocomplete="off"
-      oninput="renderPaletteResults()" onkeydown="paletteKeyNav(event)"
+    <div class="modal-title"><i class="ti ti-search" style="color:var(--r);margin-right:8px;"></i> Rechercher ou commander<button class="modal-close" onclick="PALETTE.fermer()">✕</button></div>
+    <input id="paletteInput" placeholder="Une application, une action, ou « tâche Rappeler Paul demain »" autocomplete="off"
+      role="combobox" aria-label="Rechercher ou commander" aria-expanded="true" aria-controls="paletteResults"
       style="width:100%;background:var(--s2);border:1.5px solid var(--bor);color:var(--txt);padding:10px 14px;font-family:var(--font);font-size:14px;border-radius:8px;outline:none;margin-bottom:10px;"/>
-    <div id="paletteResults" style="max-height:360px;overflow-y:auto;"></div>
+    <div id="paletteResults" role="listbox" aria-label="Résultats" style="max-height:360px;overflow-y:auto;"></div>
   </div>
 </div>
 
@@ -6135,9 +6140,6 @@ function renderNotes(){
 renderNotes();
 
 // ===== RECHERCHE GLOBALE D'APPS (Ctrl+K) =====
-let paletteResults=[];
-let paletteActiveIdx=-1;
-
 // Indexe toutes les applications configurées, toutes catégories confondues
 // (réutilise les mêmes sources que getAllAppsForPrompt, utilisé par l'IA)
 function getSearchIndex(){
@@ -6162,75 +6164,7 @@ function getSearchIndex(){
   });
   return items;
 }
-function openSearchPalette(){
-  document.getElementById('searchPaletteModal').classList.add('open');
-  const inp=document.getElementById('paletteInput');
-  inp.value='';
-  renderPaletteResults();
-  setTimeout(()=>inp.focus(),50);
-}
-function closeSearchPalette(){
-  closeModal('searchPaletteModal');
-}
-function renderPaletteResults(){
-  const q=(document.getElementById('paletteInput').value||'').trim().toLowerCase();
-  const index=getSearchIndex();
-  const matches=q
-    ? index.filter(a=>a.name.toLowerCase().includes(q)||a.category.toLowerCase().includes(q)).slice(0,40)
-    : index.slice(0,8);
-  paletteResults=matches;
-  paletteActiveIdx=matches.length?0:-1;
-  const el=document.getElementById('paletteResults');
-  if(!matches.length){
-    el.innerHTML=`<div style="padding:24px;text-align:center;color:var(--mut);font-size:13px;">${index.length?`Aucune application trouvée${q?` pour « ${icsEscapeHtml(q)} »`:''}`:'Aucune application configurée pour l\'instant'}</div>`;
-    return;
-  }
-  el.innerHTML=matches.map((a,i)=>`
-    <div class="palette-row${i===0?' active':''}" data-idx="${i}" onclick="openPaletteResult(${i})" onmouseenter="setPaletteActive(${i})">
-      ${iconeApp(a, 20, i)}
-      <div style="flex:1;min-width:0;">
-        <div class="palette-row-name">${icsEscapeHtml(a.name)}</div>
-        <div class="palette-row-cat">${icsEscapeHtml(a.category)}</div>
-      </div>
-    </div>`).join('');
-}
-function setPaletteActive(i){
-  paletteActiveIdx=i;
-  document.querySelectorAll('#paletteResults .palette-row').forEach((el,idx)=>el.classList.toggle('active',idx===i));
-}
-function openPaletteResult(i){
-  const a=paletteResults[i];if(!a)return;
-  closeSearchPalette();
-  openUrl(a.url);
-}
-function scrollPaletteIntoView(){
-  const rows=document.querySelectorAll('#paletteResults .palette-row');
-  const el=rows[paletteActiveIdx];
-  if(el)el.scrollIntoView({block:'nearest'});
-}
-function paletteKeyNav(e){
-  if(e.key==='ArrowDown'){
-    e.preventDefault();
-    if(paletteActiveIdx<paletteResults.length-1)paletteActiveIdx++;
-    setPaletteActive(paletteActiveIdx);scrollPaletteIntoView();
-  } else if(e.key==='ArrowUp'){
-    e.preventDefault();
-    if(paletteActiveIdx>0)paletteActiveIdx--;
-    setPaletteActive(paletteActiveIdx);scrollPaletteIntoView();
-  } else if(e.key==='Enter'){
-    e.preventDefault();
-    if(paletteActiveIdx>=0)openPaletteResult(paletteActiveIdx);
-  } else if(e.key==='Escape'){
-    closeSearchPalette();
-  }
-}
-// Raccourci global Ctrl+K / Cmd+K — n'enregistre que l'écouteur, ne s'exécute qu'au clavier
-document.addEventListener('keydown',(e)=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
-    e.preventDefault();
-    openSearchPalette();
-  }
-});
+// La fenêtre Ctrl+K et ses commandes sont dans apps/majin-palette.js.
 
 // ===== GROQ AI =====
 function connectAI(){
@@ -9654,6 +9588,7 @@ window.addEventListener('message', (e) => {
 <script src="/apps/majin-apps.js"></script>
 <script src="/apps/majin-favoris.js"></script>
 <script src="/apps/majin-journee.js"></script>
+<script src="/apps/majin-palette.js"></script>
 
 <script>
 // Enregistrement du Service Worker (installabilité PWA — pas de cache offline,

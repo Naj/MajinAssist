@@ -8,7 +8,7 @@
  * Messages reçus de MAJIN : majin:ping, majin:mode, majin:theme,
  *   majin:add-task, majin:add-note, majin:import-legacy,
  *   majin:finir-tache, majin:rouvrir-tache
- * Messages envoyés : taf:pret, taf:stats, taf:jour, taf:ack
+ * Messages envoyés : taf:pret, taf:stats, taf:jour, taf:ack, taf:ctrlk
  */
 (function () {
   "use strict";
@@ -216,6 +216,11 @@
     if (!EMBED) return;
     poserMode();
     window.addEventListener("message", recevoir);
+    /* Le clavier est dans TAF : sans ce relais, Ctrl+K n'atteindrait pas MAJIN. */
+    if (encadre) document.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault(); poster({ type: "taf:ctrlk" });
+    });
     var seg = $("#view-focus");
     seg.hidden = false;
     seg.addEventListener("click", function () { api.setVue("focus"); });
