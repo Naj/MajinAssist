@@ -1,7 +1,6 @@
 # MAJIN v69 : ouverture et veille assorties au fond
 
-À poser à la racine du dépôt, en remplaçant les fichiers existants. Contient
-aussi la v68 (ouvertures animées).
+Part de la v68. À poser à la racine du dépôt, en remplaçant les fichiers existants.
 
 | Fichier | Ce qui change |
 | --- | --- |
