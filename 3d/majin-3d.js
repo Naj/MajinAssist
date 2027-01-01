@@ -443,7 +443,7 @@
     charger().then(function () {
       if (mode === 'plat' || !SCENES[theme] || panne) return;
       moteur.lancer(); b.classList.add('scene3d'); afficher();
-    }).catch(function () { panne = window.THREE ? 'gpu' : 'fichier'; b.classList.remove('scene3d'); afficher(); });
+    }).catch(function () { panne = window.THREE ? 'gpu' : 'fichier'; b.classList.remove('scene3d'); afficher(); if (window.renderStandbyThemes) window.renderStandbyThemes(); });
   }
   function afficher() {
     document.querySelectorAll('[data-mode3d]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.mode3d === mode); });
