@@ -1325,6 +1325,9 @@ body{background:var(--maj-bg-grad);}
 .maj-wp-logo-layer{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none;overflow:hidden;opacity:.35;transition:opacity .5s;display:flex;align-items:center;justify-content:center;}
 .wp-logo{display:none;width:75vmin;height:75vmin;filter:drop-shadow(0 0 40px rgba(var(--r-rgb),0.18));}
 .wp-logo.active{display:block;}
+img.wp-logo{width:100%;height:100%;object-fit:cover;filter:none;}
+body.fond-dragon .maj-wp-logo-layer{opacity:.75;}
+body.fond-dragon .maj-aurora,body.fond-dragon .maj-gridlayer{display:none;}
 @keyframes wpLogoSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
 .maj-gridlayer{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(var(--r-rgb),0.045) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--r-rgb),0.045) 1px,transparent 1px);background-size:46px 46px;}
 :root.light .maj-gridlayer{background-image:linear-gradient(rgba(140,90,160,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(140,90,160,0.05) 1px,transparent 1px);}
@@ -1506,6 +1509,17 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 .seg3d button+button{border-left:1px solid var(--bor);}
 .seg3d [aria-pressed=true]{background:var(--r);color:#fff;}
 @media (prefers-reduced-motion:reduce){body.relief .dash-widget{transition:none;}}
+/* ═══ v63 — VEILLES 3D (voir /3d/majin-veilles.js) ═══
+   La scène prend toute la place : le décor d'origine s'efface, l'heure descend. */
+.veille3d-toile{position:absolute;top:0;left:0;width:100%;height:100%;display:block;}
+.veille3d{flex-direction:column!important;justify-content:flex-end!important;padding-bottom:max(64px,9vh);background:#000!important;}
+.veille3d>canvas:not(.veille3d-toile),.veille3d .standby-bg,.veille3d .standby-orbit,.veille3d .standby-particles,.veille3d svg,.veille3d>div>div:has(>svg){display:none!important;}
+.veille3d>div:not(.standby-hint){gap:8px!important;}
+.veille3d::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46%;z-index:1;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.72));}
+.veille3d .standby-hint{z-index:2;color:rgba(255,255,255,.45)!important;}
+.veille3d [id^=standbyDate]{color:rgba(255,255,255,.78)!important;text-shadow:0 1px 8px #000;}
+.standby-theme-card img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;}
+.standby-theme-card .standby-theme-label{position:relative;}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
 <link rel="stylesheet" href="/apps/majin-apps.css"/>
@@ -1574,13 +1588,8 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 
 <!-- FOND NEXUS — logos animés (CSS pur) + aurora + étoiles + grille -->
 <div id="wpLogoLayer" class="maj-wp-logo-layer" aria-hidden="true">
-  <!-- NEXUS -->
-  <svg class="wp-logo" data-theme="nexus" viewBox="0 0 200 200">
-    <polygon points="100,15 165,55 165,145 100,185 35,145 35,55" fill="none" stroke="rgba(var(--r-rgb),0.55)" stroke-width="1.5" stroke-dasharray="5 6" style="animation:wpLogoSpin 30s linear infinite;transform-origin:100px 100px;"/>
-    <circle cx="100" cy="100" r="55" fill="none" stroke="rgba(167,139,250,0.4)" stroke-width="1.2" stroke-dasharray="3 5" style="animation:wpLogoSpin 22s linear infinite reverse;transform-origin:100px 100px;"/>
-    <circle cx="100" cy="100" r="20" fill="rgba(var(--r-rgb),0.55)" style="animation:sb-core-pulse 3s ease-in-out infinite;transform-origin:100px 100px;"/>
-    <circle cx="100" cy="100" r="8" fill="rgba(255,230,230,0.9)"/>
-  </svg>
+  <!-- ORAZHAL — image fixe de la scène 3D, pour le mode Plat -->
+  <img class="wp-logo" data-theme="dragon" data-src="/3d/dragon-fixe.webp" alt=""/>
   <!-- DRAGON BALL Z -->
   <svg class="wp-logo" data-theme="dbz" viewBox="0 0 200 200">
     <circle cx="100" cy="100" r="46" fill="none" stroke="#ff8c00" stroke-width="2.5" opacity=".8" style="animation:wpLogoSpin 26s linear infinite;transform-origin:100px 100px;"/>
@@ -2358,7 +2367,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
       <div class="setting-lbl">Fond d'écran :</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <div class="wp-thumb" style="background:#111;" onclick="clearWallpaper(true);this.classList.add('sel')" title="Aucun fond">🚫</div>
-        <div class="wp-thumb" style="background:linear-gradient(160deg,#0a0509,#5a2030 55%,#2a1a4a);" onclick="setAnimatedWallpaper('nexus',this)" title="Nexus — aurore animée">🌌</div>
+        <div class="wp-thumb" style="background:radial-gradient(circle at 50% 55%,#d9962c,#3a2408 55%,#050403);" onclick="setAnimatedWallpaper('dragon',this)" title="Orazhal — dragon d'obsidienne, aura dorée">🐉</div>
         <div class="wp-thumb" style="background:linear-gradient(135deg,#1a0a00,#ff6600);" onclick="setAnimatedWallpaper('dbz',this)" title="Dragon Ball Z — aura d'énergie">⚡</div>
         <div class="wp-thumb" style="background:linear-gradient(160deg,#030310,#8b0000);" onclick="setAnimatedWallpaper('avengers',this)" title="Avengers — étincelles">🛡️</div>
         <div class="wp-thumb" style="background:linear-gradient(160deg,#0d0a02,#8b7300);" onclick="setAnimatedWallpaper('sda',this)" title="Seigneur des Anneaux — braises">💍</div>
@@ -4333,6 +4342,9 @@ function renderStandbyThemes(){
     if(t.id==='saiyan'){card.innerHTML='<svg viewBox="0 0 60 60" width="100%" style="position:absolute;inset:0"><circle cx="30" cy="30" r="16" fill="none" stroke="#4488ff" stroke-width="1.5" opacity=".6"/><path d="M30 10 L34 26 L30 22 L26 26 Z" fill="#88bbff" opacity=".8"/><path d="M20 38 L30 26 L40 38" fill="none" stroke="#88bbff" stroke-width="1.5" opacity=".6"/><circle cx="30" cy="42" r="3" fill="#4488ff" opacity=".5"/></svg>'+card.innerHTML;}
     if(t.id==='thanos'){card.innerHTML='<svg viewBox="0 0 60 60" width="100%" style="position:absolute;inset:0"><path d="M15 45 L30 10 L45 45 Z" fill="none" stroke="#9b59b6" stroke-width="1.5" opacity=".7"/><circle cx="22" cy="38" r="3.5" fill="#ff6600" opacity=".9"/><circle cx="30" cy="36" r="3.5" fill="#9b59b6" opacity=".9"/><circle cx="38" cy="38" r="3.5" fill="#3498db" opacity=".9"/><circle cx="26" cy="30" r="3.5" fill="#2ecc71" opacity=".9"/><circle cx="34" cy="30" r="3.5" fill="#e74c3c" opacity=".9"/><circle cx="30" cy="24" r="3.5" fill="#f1c40f" opacity=".9"/></svg>'+card.innerHTML;}
     if(t.id==='got'){card.innerHTML='<svg viewBox="0 0 60 60" width="100%" style="position:absolute;inset:0"><g stroke="#87ceeb" stroke-width="1.3" stroke-linecap="round" opacity=".75"><line x1="30" y1="30" x2="30" y2="10"/><line x1="30" y1="30" x2="47.7" y2="20"/><line x1="30" y1="30" x2="47.7" y2="40"/><line x1="30" y1="30" x2="30" y2="50"/><line x1="30" y1="30" x2="12.3" y2="40"/><line x1="30" y1="30" x2="12.3" y2="20"/></g><circle cx="30" cy="30" r="6" fill="#ff6a3d" opacity=".85"/><circle cx="30" cy="30" r="2.5" fill="#ffe9c2"/></svg>'+card.innerHTML;}
+    // En 3D, la carte montre une image de la vraie scène.
+    if(window.MAJIN3D?.etat().mode!=='plat'&&!window.MAJIN3D?.etat().panne&&window.MAJIN3D?.veille?.themes.includes(t.id))
+      card.innerHTML=`<img src="/3d/veilles/${t.id}.webp" alt="" loading="lazy"/><div class="standby-theme-label">${t.label}</div>`;
     card.onclick = () => selectStandbyTheme(t.id);
     grid.appendChild(card);
   });
@@ -4890,17 +4902,20 @@ function enterStandby(){
   screen.classList.add('entering');
   screen.classList.remove('leaving');
 
-  // Démarrer le canvas du thème
-  if(currentStandbyTheme==='maroc') startMarocCanvas();
-  else if(currentStandbyTheme==='lune') startLuneCanvas();
-  else if(currentStandbyTheme==='arabesque') startArabesqueCanvas();
-  else if(currentStandbyTheme==='nuit') startNuitCanvas();
-  else if(currentStandbyTheme==='dbz') startDbzCanvas();
-  else if(currentStandbyTheme==='avengers') startAvengersCanvas();
-  else if(currentStandbyTheme==='sda') startSdaCanvas();
-  else if(currentStandbyTheme==='saiyan') startSaiyanCanvas();
-  else if(currentStandbyTheme==='thanos') startThanosCanvas();
-  else if(currentStandbyTheme==='got') startGotCanvas();
+  // Scène 3D du thème, ou son animation d'origine (mode Plat, pas de carte graphique)
+  const origine=()=>{
+    if(currentStandbyTheme==='maroc') startMarocCanvas();
+    else if(currentStandbyTheme==='lune') startLuneCanvas();
+    else if(currentStandbyTheme==='arabesque') startArabesqueCanvas();
+    else if(currentStandbyTheme==='nuit') startNuitCanvas();
+    else if(currentStandbyTheme==='dbz') startDbzCanvas();
+    else if(currentStandbyTheme==='avengers') startAvengersCanvas();
+    else if(currentStandbyTheme==='sda') startSdaCanvas();
+    else if(currentStandbyTheme==='saiyan') startSaiyanCanvas();
+    else if(currentStandbyTheme==='thanos') startThanosCanvas();
+    else if(currentStandbyTheme==='got') startGotCanvas();
+  };
+  if(!window.MAJIN3D?.veille?.lancer(currentStandbyTheme,screen,origine))origine();
 
   // Icône bouton
   const btn=document.getElementById('standbyBtn');
@@ -4956,6 +4971,7 @@ function exitStandby(){
   setTimeout(()=>{
     screen.style.display='none';
     screen.classList.remove('leaving');
+    window.MAJIN3D?.veille?.arreter();
     standbyActive=false;
   },500);
 
@@ -7993,7 +8009,7 @@ function applyWallpaper(url){
 }
 function clearWallpaper(voulu){
   if(typeof stopWallpaperFx==='function')stopWallpaperFx();
-  // « Aucun fond » se retient : sans choix enregistré, c'est Nexus qui s'affiche.
+  // « Aucun fond » se retient : sans choix enregistré, c'est le dragon qui s'affiche.
   if(voulu)localStorage.setItem('majin_wallpaper_fx','aucun');else localStorage.removeItem('majin_wallpaper_fx');
   window.MAJIN3D?.theme('');
   document.querySelectorAll('.wp-thumb').forEach(d=>d.classList.remove('sel'));
@@ -9525,13 +9541,22 @@ window.addEventListener('message', (e) => {
 // Pas de canvas, pas de boucle requestAnimationFrame : juste une classe CSS qui bascule
 // la visibilité d'un logo SVG déjà animé en CSS — beaucoup plus simple et plus robuste.
 (function(){
-  var WP_NAMES = {nexus:'Nexus',dbz:'Dragon Ball Z',avengers:'Avengers',sda:'Seigneur des Anneaux',got:'Game of Thrones'};
+  var WP_NAMES = {dragon:'Orazhal, dragon d\'obsidienne',dbz:'Dragon Ball Z',avengers:'Avengers',sda:'Seigneur des Anneaux',got:'Game of Thrones'};
 
-  function startWallpaperFx(themeId, el){
-    if (!WP_NAMES[themeId]) return;
+  // Image du dragon demandée seulement quand elle sert.
+  function montrerLogo(themeId){
     document.querySelectorAll('.wp-logo').forEach(function(s){ s.classList.remove('active'); });
     var logo = document.querySelector('.wp-logo[data-theme="' + themeId + '"]');
+    if (logo && logo.dataset.src && !logo.getAttribute('src')) logo.src = logo.dataset.src;
     if (logo) logo.classList.add('active');
+    document.body.classList.toggle('fond-dragon', themeId === 'dragon');
+  }
+
+  function startWallpaperFx(themeId, el){
+    // Le dragon a remplacé Nexus : les choix déjà enregistrés suivent.
+    if (themeId === 'nexus') themeId = 'dragon';
+    if (!WP_NAMES[themeId]) return;
+    montrerLogo(themeId);
     document.documentElement.style.setProperty('--wallpaper', 'none');
     var prev = document.getElementById('wpPreview');
     var lbl = document.getElementById('wpPreviewLabel');
@@ -9547,6 +9572,7 @@ window.addEventListener('message', (e) => {
   }
 
   function stopWallpaperFx(){
+    document.body.classList.remove('fond-dragon');
     document.querySelectorAll('.wp-logo').forEach(function(s){ s.classList.remove('active'); });
   }
 
@@ -9558,13 +9584,17 @@ window.addEventListener('message', (e) => {
   window.addEventListener('load', function(){
     try {
       var saved = localStorage.getItem('majin_wallpaper_fx');
-      if (saved && WP_NAMES[saved]) startWallpaperFx(saved);
+      if (saved === 'nexus' || WP_NAMES[saved]) startWallpaperFx(saved);
+      // Rien de choisi : le dragon, sans rien enregistrer.
+      else if (!saved && !localStorage.getItem('majin_wallpaper')) montrerLogo('dragon');
     } catch(e) { /* stockage indisponible — pas de fond à restaurer, ce n'est pas bloquant */ }
   });
 })();
 </script>
 
 <script src="/3d/majin-3d.js"></script>
+<script src="/3d/majin-dragon.js"></script>
+<script src="/3d/majin-veilles.js"></script>
 <script src="/apps/logos.js"></script>
 <script src="/apps/majin-apps.js"></script>
 <script src="/apps/majin-favoris.js"></script>
