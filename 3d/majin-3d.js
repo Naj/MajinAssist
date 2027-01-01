@@ -10,8 +10,8 @@
  *
  * Ajouter un thème : une entrée dans SCENES (couleurs + construire).
  * Le fond du dragon est dans majin-dragon.js, le ciel vivant dans majin-ciel.js,
- * les écrans de veille en 3D dans majin-veilles.js. Tous se servent des outils
- * de l'atelier ci-dessous.
+ * les écrans de veille en 3D dans majin-veilles.js, leur accord avec le fond dans
+ * majin-assorti.js. Tous se servent des outils de l'atelier ci-dessous.
  */
 (function () {
   'use strict';
@@ -19,11 +19,13 @@
   var CLE = 'majin_3d', MODES = ['plat', 'doux', 'immersif'];
   var calme = matchMedia('(prefers-reduced-motion:reduce)');
   var souris = matchMedia('(hover:hover) and (pointer:fine)').matches;
-  var mode = lire(CLE), theme = 'dragon', voix = false;
+  var mode = lire(CLE), theme = choisi(), voix = false;
   if (MODES.indexOf(mode) === -1) mode = innerWidth < 760 ? 'doux' : 'immersif';
   var moteur = null, panne = '', chargement = null, mx = 0, my = 0;
 
   function lire(c) { try { return localStorage.getItem(c); } catch (e) { return null; } }
+  // Rien de choisi : le dragon. Une image personnelle ou « aucun fond » est respectée.
+  function choisi() { return lire('majin_wallpaper') ? '' : actuelle(lire('majin_wallpaper_fx') || 'dragon'); }
 
   /* ============================================================
      Les scènes
@@ -492,7 +494,7 @@
 
   window.MAJIN3D = {
     regler: function (m) { if (MODES.indexOf(m) === -1) return; mode = m; try { localStorage.setItem(CLE, m); } catch (e) { /* indisponible */ } reposer(); appliquer(); if (window.renderStandbyThemes) window.renderStandbyThemes(); },
-    theme: function (t) { theme = actuelle(t); appliquer(); },
+    theme: function (t) { theme = actuelle(t); appliquer(); if (window.MAJIN3D.assorti) window.MAJIN3D.assorti.maj(); },
     parle: function (v) { voix = !!v; },
     couleurs: function () { if (moteur) moteur.eclairer(); },
     etat: function () { return { mode: mode, theme: theme, panne: panne }; },
@@ -506,8 +508,7 @@
   var demarre = false;
   function demarrer() {
     if (demarre) return; demarre = true;
-    // Rien de choisi : le dragon. Une image personnelle ou « aucun fond » est respectée.
-    theme = lire('majin_wallpaper') ? '' : actuelle(lire('majin_wallpaper_fx') || 'dragon');
+    theme = choisi();
     addEventListener('pointermove', pencher, { passive: true });
     document.documentElement.addEventListener('pointerleave', reposer);
     document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mode3d]'); if (b) window.MAJIN3D.regler(b.dataset.mode3d); });

@@ -1523,6 +1523,8 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 .veille3d::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46%;z-index:1;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.72));}
 .veille3d .standby-hint{z-index:2;color:rgba(255,255,255,.45)!important;}
 .veille3d [id^=standbyDate]{color:rgba(255,255,255,.78)!important;text-shadow:0 1px 8px #000;}
+.veille-fixe{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;}
+.veille3d .veille-fixe{display:none;}
 .standby-theme-card img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;}
 .standby-theme-card .standby-theme-label{position:relative;}
 /* ═══ v68 — OUVERTURES ANIMÉES (voir /3d/majin-ouverture.js) ═══
@@ -2346,6 +2348,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
     <div style="margin-bottom:14px;">
       <div class="setting-lbl" style="margin-bottom:8px;">Thème de veille :</div>
       <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;" id="standbyThemeGrid"></div>
+      <div id="standbyAssortie" style="display:none;font-size:12px;color:var(--mut);margin-top:6px;">Assortie au fond d'écran. En choisir une autre arrête l'accord.</div>
     </div>
     <div class="setting-row" style="margin-bottom:10px;">
       <div class="setting-lbl">Activation automatique :</div>
@@ -2419,6 +2422,14 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
         <div class="wp-thumb" style="background:linear-gradient(180deg,#1b2f62,#e0a07c 62%,#10131f 64%,#3a4a70);" onclick="setAnimatedWallpaper('ciel',this)" title="Ciel vivant — l'heure et la météo de votre ville">🌦️</div>
         <label class="wp-thumb" style="cursor:pointer;font-size:20px;">📂<input type="file" accept="image/*" style="display:none;" onchange="loadWallpaper(this)"/></label>
       </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-lbl">Assorti au fond :</div>
+      <label style="display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;">
+        <input type="checkbox" id="assortiCase" aria-describedby="assortiEtat" style="accent-color:var(--r);width:16px;height:16px;"/>
+        <span style="font-size:13px;font-weight:700;">Accorder l'ouverture et la veille</span>
+      </label>
+      <span id="assortiEtat" role="status" style="font-size:12px;color:var(--mut);"></span>
     </div>
     <div class="setting-row" id="cielReglages" style="display:none;">
       <div class="setting-lbl">Aperçu des ciels :</div>
@@ -2895,6 +2906,27 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
     <div style="font-family:'Orbitron',sans-serif;font-size:clamp(18px,2.5vw,30px);font-weight:900;letter-spacing:10px;color:rgba(200,215,255,0.5);margin-top:8px;">MA<span style="color:#7ba7ff;">J</span>IN</div>
   </div>
   <div class="standby-hint" style="color:rgba(180,200,255,0.2);">Appuyez sur <kbd>Échap</kbd> ou cliquez pour reprendre</div>
+</div>
+
+<!-- ═══ VEILLES ASSORTIES AUX FONDS — Orazhal et Ciel vivant (3d/majin-veilles.js) ═══ -->
+<div id="standbyOrazhal" style="display:none;position:fixed;inset:0;z-index:9999;cursor:pointer;overflow:hidden;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:max(64px,9vh);background:#05060a;">
+  <img class="veille-fixe" id="orazhalFixe" alt=""/>
+  <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
+    <div id="standbyTimeOrazhal" style="font-family:'Orbitron',sans-serif;font-size:clamp(40px,8vw,88px);font-weight:700;color:#ffe2a6;text-shadow:0 0 30px rgba(255,181,61,.55),0 2px 12px #000;letter-spacing:4px;line-height:1;"></div>
+    <div id="standbyDateOrazhal" style="font-size:16px;letter-spacing:4px;color:rgba(255,255,255,.78);text-shadow:0 1px 8px #000;text-transform:capitalize;"></div>
+    <div style="font-family:'Orbitron',sans-serif;font-size:clamp(11px,1.8vw,20px);font-weight:900;letter-spacing:10px;color:rgba(255,200,110,.7);text-shadow:0 1px 8px #000;">ORAZHAL</div>
+  </div>
+  <div class="standby-hint" style="color:rgba(255,255,255,.45);">Appuyez sur <kbd>Échap</kbd> ou cliquez pour reprendre</div>
+</div>
+
+<div id="standbyCiel" style="display:none;position:fixed;inset:0;z-index:9999;cursor:pointer;overflow:hidden;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:max(64px,9vh);background:#05060a;">
+  <div class="veille-fixe" id="cielFixe"></div>
+  <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
+    <div id="standbyTimeCiel" style="font-family:'Orbitron',sans-serif;font-size:clamp(40px,8vw,88px);font-weight:700;color:#fff;text-shadow:0 0 26px rgba(10,20,50,.7),0 2px 12px rgba(0,0,0,.8);letter-spacing:4px;line-height:1;"></div>
+    <div id="standbyDateCiel" style="font-size:16px;letter-spacing:4px;color:rgba(255,255,255,.78);text-shadow:0 1px 8px #000;text-transform:capitalize;"></div>
+    <div id="standbyVilleCiel" style="font-size:15px;font-weight:700;letter-spacing:1px;color:rgba(255,255,255,.88);text-shadow:0 1px 8px #000;"></div>
+  </div>
+  <div class="standby-hint" style="color:rgba(255,255,255,.45);">Appuyez sur <kbd>Échap</kbd> ou cliquez pour reprendre</div>
 </div>
 
 <!-- ══════════════════════════════════════════════════
@@ -4372,18 +4404,25 @@ const STANDBY_THEMES = [
   { id:'saiyan',     label:'Super Saiyan',    bg:'linear-gradient(135deg,#000510,#001030,#000)',    preview:'linear-gradient(135deg,#000510,#002060)' },
   { id:'thanos',     label:'Thanos',          bg:'linear-gradient(160deg,#050010,#100020,#000)',    preview:'linear-gradient(160deg,#150025,#4b0080)' },
   { id:'got',        label:'Game of Thrones', bg:'linear-gradient(160deg,#0a1c2e,#050d18,#000)',    preview:'linear-gradient(160deg,#0a1c2e,#3a6ea5)' },
+  { id:'orazhal',    label:'Orazhal',         bg:'#050403',                                        preview:'url(/3d/dragon-fixe.webp) center/cover' },
+  { id:'ciel',       label:'Ciel vivant',     bg:'#0b1630',                                       preview:'linear-gradient(180deg,#1b2f62,#e0a07c 62%,#10131f 64%,#3a4a70)' },
 ];
+window.majinVeilles = STANDBY_THEMES;
 
 let currentStandbyTheme = localStorage.getItem('majin_standby_theme') || 'majin';
 let standbyAnimFrames = {};
+// La veille du fond d'écran si « Assorti au fond » est actif, sinon celle choisie ici.
+function veilleVoulue(){ return window.MAJIN3D?.assorti?.veille() || currentStandbyTheme; }
 
 function renderStandbyThemes(){
   const grid = document.getElementById('standbyThemeGrid');
   if(!grid) return;
+  const accord = document.getElementById('standbyAssortie');
+  if(accord) accord.style.display = window.MAJIN3D?.assorti?.veille() ? '' : 'none';
   grid.innerHTML = '';
   STANDBY_THEMES.forEach(t => {
     const card = document.createElement('div');
-    card.className = 'standby-theme-card' + (currentStandbyTheme===t.id?' selected':'');
+    card.className = 'standby-theme-card' + (veilleVoulue()===t.id?' selected':'');
     card.style.background = t.preview;
     card.innerHTML = `<div class="standby-theme-label">${t.label}</div>`;
     // Mini preview element
@@ -4409,6 +4448,7 @@ function renderStandbyThemes(){
 function selectStandbyTheme(id){
   currentStandbyTheme = id;
   localStorage.setItem('majin_standby_theme', id);
+  window.MAJIN3D?.assorti?.choisi('veille', id);
   renderStandbyThemes();
 }
 
@@ -4888,7 +4928,7 @@ const THEME_SCREENS = {
   majin:'standbyScreen',
   maroc:'standbyMaroc', lune:'standbyLune', arabesque:'standbyArabesque', nuit:'standbyNuit',
   dbz:'standbyDbz', avengers:'standbyAvengers', sda:'standbySda', saiyan:'standbySaiyan', thanos:'standbyThanos',
-  got:'standbyGot'
+  got:'standbyGot', orazhal:'standbyOrazhal', ciel:'standbyCiel'
 };
 const THEME_CLOCK_IDS = {
   maroc:['standbyTimeMaroc','standbyDateMaroc'],
@@ -4900,10 +4940,13 @@ const THEME_CLOCK_IDS = {
   sda:['standbyTimeSda','standbyDateSda'],
   saiyan:['standbyTimeSaiyan','standbyDateSaiyan'],
   thanos:['standbyTimeThanos','standbyDateThanos'],
-  got:['standbyTimeGot','standbyDateGot']
+  got:['standbyTimeGot','standbyDateGot'],
+  orazhal:['standbyTimeOrazhal','standbyDateOrazhal'],
+  ciel:['standbyTimeCiel','standbyDateCiel']
 };
 
 let standbyActive=false;
+let standbyJouee='majin'; // celle qui est à l'écran : un changement de fond ne la dérange pas
 let standbyTickInterval=null;
 let standbyParticleInterval=null;
 
@@ -4947,11 +4990,12 @@ function playStandbySound(type){
 function enterStandby(){
   if(standbyActive)return;
   standbyActive=true;
+  standbyJouee=veilleVoulue();
   // Pause des animations CSS de fond (économie GPU)
   document.documentElement.style.setProperty('--anim-state','paused');
   playStandbySound('enter');
 
-  const screenId = THEME_SCREENS[currentStandbyTheme] || 'standbyScreen';
+  const screenId = THEME_SCREENS[standbyJouee] || 'standbyScreen';
   const screen = document.getElementById(screenId);
   if(!screen) return;
   screen.style.display='flex';
@@ -4960,18 +5004,19 @@ function enterStandby(){
 
   // Scène 3D du thème, ou son animation d'origine (mode Plat, pas de carte graphique)
   const origine=()=>{
-    if(currentStandbyTheme==='maroc') startMarocCanvas();
-    else if(currentStandbyTheme==='lune') startLuneCanvas();
-    else if(currentStandbyTheme==='arabesque') startArabesqueCanvas();
-    else if(currentStandbyTheme==='nuit') startNuitCanvas();
-    else if(currentStandbyTheme==='dbz') startDbzCanvas();
-    else if(currentStandbyTheme==='avengers') startAvengersCanvas();
-    else if(currentStandbyTheme==='sda') startSdaCanvas();
-    else if(currentStandbyTheme==='saiyan') startSaiyanCanvas();
-    else if(currentStandbyTheme==='thanos') startThanosCanvas();
-    else if(currentStandbyTheme==='got') startGotCanvas();
+    if(standbyJouee==='maroc') startMarocCanvas();
+    else if(standbyJouee==='lune') startLuneCanvas();
+    else if(standbyJouee==='arabesque') startArabesqueCanvas();
+    else if(standbyJouee==='nuit') startNuitCanvas();
+    else if(standbyJouee==='dbz') startDbzCanvas();
+    else if(standbyJouee==='avengers') startAvengersCanvas();
+    else if(standbyJouee==='sda') startSdaCanvas();
+    else if(standbyJouee==='saiyan') startSaiyanCanvas();
+    else if(standbyJouee==='thanos') startThanosCanvas();
+    else if(standbyJouee==='got') startGotCanvas();
+    else veilleFixe(standbyJouee);
   };
-  if(!window.MAJIN3D?.veille?.lancer(currentStandbyTheme,screen,origine))origine();
+  if(!window.MAJIN3D?.veille?.lancer(standbyJouee,screen,origine))origine();
 
   // Icône bouton
   const btn=document.getElementById('standbyBtn');
@@ -4989,12 +5034,18 @@ function enterStandby(){
     standbyParticleInterval=setInterval(generateStandbyParticles,4000);
   } else {
     // Thèmes alternatifs — horloge dédiée
-    updateThemeClock(currentStandbyTheme);
-    standbyTickInterval=setInterval(()=>updateThemeClock(currentStandbyTheme),1000);
+    updateThemeClock(standbyJouee);
+    standbyTickInterval=setInterval(()=>updateThemeClock(standbyJouee),1000);
   }
 
   screen.addEventListener('click',exitStandby);
   document.addEventListener('keydown',handleStandbyKey);
+}
+
+// Mode Plat, ou pas de carte graphique : une image, sans animation.
+function veilleFixe(theme){
+  if(theme==='orazhal'){const i=document.getElementById('orazhalFixe');if(!i.getAttribute('src'))i.src='/3d/dragon-fixe.webp';}
+  if(theme==='ciel'&&window.MAJINCIEL)document.getElementById('cielFixe').innerHTML=MAJINCIEL.image('cv');
 }
 
 function updateThemeClock(theme){
@@ -5007,6 +5058,11 @@ function updateThemeClock(theme){
   const tel=document.getElementById(ids[0]);
   const del=document.getElementById(ids[1]);
   if(tel)tel.innerHTML=`${hh}<span style="animation:clk-blink 1s step-end infinite;display:inline-block;opacity:.6;">:</span>${mm}<span style="font-size:.45em;color:rgba(200,200,200,0.5);margin-left:6px;">${ss}</span>`;
+  if(theme==='ciel'){
+    document.getElementById('standbyVilleCiel').textContent=window.MAJINCIEL?.legende()||'';
+    // En image fixe, le ciel est redessiné chaque minute.
+    if(ss==='00'&&!document.getElementById('standbyCiel').classList.contains('veille3d'))veilleFixe('ciel');
+  }
   if(del){
     const jours=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
     const mois=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -5018,7 +5074,7 @@ function exitStandby(){
   if(!standbyActive)return;
   playStandbySound('exit');
 
-  const screenId = THEME_SCREENS[currentStandbyTheme] || 'standbyScreen';
+  const screenId = THEME_SCREENS[standbyJouee] || 'standbyScreen';
   const screen = document.getElementById(screenId);
   if(!screen) return;
 
@@ -5032,16 +5088,16 @@ function exitStandby(){
   },500);
 
   // Arrêter canvas
-  if(currentStandbyTheme==='maroc') stopMarocCanvas();
-  else if(currentStandbyTheme==='lune') stopLuneCanvas();
-  else if(currentStandbyTheme==='arabesque') stopArabesqueCanvas();
-  else if(currentStandbyTheme==='nuit') stopNuitCanvas();
-  else if(currentStandbyTheme==='dbz') stopDbzCanvas();
-  else if(currentStandbyTheme==='avengers') stopAvengersCanvas();
-  else if(currentStandbyTheme==='sda') stopSdaCanvas();
-  else if(currentStandbyTheme==='saiyan') stopSaiyanCanvas();
-  else if(currentStandbyTheme==='thanos') stopThanosCanvas();
-  else if(currentStandbyTheme==='got') stopGotCanvas();
+  if(standbyJouee==='maroc') stopMarocCanvas();
+  else if(standbyJouee==='lune') stopLuneCanvas();
+  else if(standbyJouee==='arabesque') stopArabesqueCanvas();
+  else if(standbyJouee==='nuit') stopNuitCanvas();
+  else if(standbyJouee==='dbz') stopDbzCanvas();
+  else if(standbyJouee==='avengers') stopAvengersCanvas();
+  else if(standbyJouee==='sda') stopSdaCanvas();
+  else if(standbyJouee==='saiyan') stopSaiyanCanvas();
+  else if(standbyJouee==='thanos') stopThanosCanvas();
+  else if(standbyJouee==='got') stopGotCanvas();
 
   clearInterval(standbyTickInterval);
   clearInterval(standbyParticleInterval);
@@ -8337,7 +8393,7 @@ const PREF_KEYS = [
   'majin_tts','majin_tts_voice','majin_tts_rate','majin_tts_pitch','majin_tts_volume',
   'majin_brave_auto',
   'majin_standby_auto','majin_standby_delay','majin_standby_sound','majin_standby_theme',
-  // NE PAS exporter : majin_3d, majin_ouverture*, majin_cal_vue, majin_apps_vue, majin_apps_recents (propres à chaque écran)
+  // NE PAS exporter : majin_3d, majin_ouverture*, majin_assorti, majin_cal_vue, majin_apps_vue, majin_apps_recents (propres à chaque écran)
   // NE PAS exporter : majin_api_key, majin_brave_key (sécurité)
   // NE PAS exporter : majin_local_launcher_configured (propre à chaque PC — l'installateur .bat
   // n'a été exécuté que sur cette machine, l'importer sur un autre PC donnerait un faux positif)
@@ -9638,6 +9694,7 @@ window.addEventListener('message', (e) => {
 <script src="/3d/majin-dragon.js"></script>
 <script src="/3d/majin-ciel.js"></script>
 <script src="/3d/majin-veilles.js"></script>
+<script src="/3d/majin-assorti.js"></script>
 <script src="/3d/majin-ouverture.js"></script>
 <script src="/apps/logos.js"></script>
 <script src="/apps/majin-apps.js"></script>

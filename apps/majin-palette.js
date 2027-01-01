@@ -141,6 +141,9 @@ window.PALETTE = (() => {
       { n: isCompact ? 'Quitter le mode compact' : 'Passer en mode compact', d: 'Affichage', i: 'layout-navbar', m: 'etendu', f: toggleCompact },
       { n: 'Contemplation', d: "Ne garder que le fond d'écran, Échap pour revenir", i: 'eye-off', m: 'zen masquer interface', f: () => { degager(); toggleZen(); } },
       ...(relief ? RELIEFS.filter(([id]) => id !== relief).map(([id, n]) => ({ n: 'Profondeur 3D ' + n, d: 'Affichage', i: 'badge-3d', m: 'relief', f: () => MAJIN3D.regler(id) })) : []),
+      ...(window.MAJIN3D?.assorti ? [
+        { n: MAJIN3D.assorti.actif() ? "Ne plus accorder l'ouverture et la veille au fond" : "Accorder l'ouverture et la veille au fond", d: 'Assorti au fond', i: 'link', m: 'assortir fond ecran', f: () => { const v = !MAJIN3D.assorti.actif(); MAJIN3D.assorti.regler(v); dire(v ? 'Ouverture et veille assorties au fond.' : 'Ouverture et veille choisies à la main de retour.'); } },
+      ] : []),
       ...(window.MAJIN3D?.ouverture ? [
         { n: "Revoir l'ouverture", d: 'Ouverture de MAJIN', i: 'player-play', m: 'intro lancement animation demarrage', x: 'ouverture', f: () => { degager(); MAJIN3D.ouverture.jouer(); } },
         ...MAJIN3D.ouverture.choix.map(([id, n]) => ({ n: 'Ouverture ' + n, d: 'La choisir pour le lancement', i: 'movie', m: 'intro animation demarrage', f: () => { MAJIN3D.ouverture.regler('choix', id); if (id !== 'aucune') { degager(); MAJIN3D.ouverture.jouer(); } else dire('MAJIN s\'ouvrira sans animation.'); } })),
