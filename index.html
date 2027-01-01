@@ -1331,8 +1331,9 @@ body{background:var(--maj-bg-grad);}
 .wp-logo{display:none;width:75vmin;height:75vmin;filter:drop-shadow(0 0 40px rgba(var(--r-rgb),0.18));}
 .wp-logo.active{display:block;}
 img.wp-logo{width:100%;height:100%;object-fit:cover;filter:none;}
-body.fond-dragon .maj-wp-logo-layer{opacity:.75;}
-body.fond-dragon .maj-aurora,body.fond-dragon .maj-gridlayer{display:none;}
+body.fond-dragon .maj-wp-logo-layer,body.fond-ciel .maj-wp-logo-layer{opacity:.75;}
+body.fond-dragon .maj-aurora,body.fond-dragon .maj-gridlayer,body.fond-ciel .maj-aurora,body.fond-ciel .maj-gridlayer,body.fond-ciel .maj-starfield-wrap{display:none;}
+#cielPlat{width:100%;height:100%;filter:none;}
 @keyframes wpLogoSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
 .maj-gridlayer{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(var(--r-rgb),0.045) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--r-rgb),0.045) 1px,transparent 1px);background-size:46px 46px;}
 :root.light .maj-gridlayer{background-image:linear-gradient(rgba(140,90,160,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(140,90,160,0.05) 1px,transparent 1px);}
@@ -1513,6 +1514,7 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 .seg3d button{font:700 13px var(--font);color:var(--txt);background:none;border:0;min-height:36px;padding:0 16px;cursor:pointer;}
 .seg3d button+button{border-left:1px solid var(--bor);}
 .seg3d [aria-pressed=true]{background:var(--r);color:#fff;}
+#cielReglages .seg3d{flex-wrap:wrap;}
 @media (prefers-reduced-motion:reduce){body.relief .dash-widget{transition:none;}}
 /* ═══ v63 — VEILLES 3D (voir /3d/majin-veilles.js) ═══
    La scène prend toute la place : le décor d'origine s'efface, l'heure descend. */
@@ -1596,6 +1598,8 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
 <div id="wpLogoLayer" class="maj-wp-logo-layer" aria-hidden="true">
   <!-- ORAZHAL — image fixe de la scène 3D, pour le mode Plat -->
   <img class="wp-logo" data-theme="dragon" data-src="/3d/dragon-fixe.webp" alt=""/>
+  <!-- CIEL VIVANT — dessiné par 3d/majin-ciel.js, pour le mode Plat -->
+  <div class="wp-logo" id="cielPlat" data-theme="ciel"></div>
   <!-- DRAGON BALL Z -->
   <svg class="wp-logo" data-theme="dbz" viewBox="0 0 200 200">
     <circle cx="100" cy="100" r="46" fill="none" stroke="#ff8c00" stroke-width="2.5" opacity=".8" style="animation:wpLogoSpin 26s linear infinite;transform-origin:100px 100px;"/>
@@ -2378,7 +2382,16 @@ body.relief .dash-widget::after{left:0;width:100%;transform:none;animation:none!
         <div class="wp-thumb" style="background:linear-gradient(160deg,#030310,#8b0000);" onclick="setAnimatedWallpaper('avengers',this)" title="Avengers — étincelles">🛡️</div>
         <div class="wp-thumb" style="background:linear-gradient(160deg,#0d0a02,#8b7300);" onclick="setAnimatedWallpaper('sda',this)" title="Seigneur des Anneaux — braises">💍</div>
         <div class="wp-thumb" style="background:linear-gradient(160deg,#020810,#3a6ea5);" onclick="setAnimatedWallpaper('got',this)" title="Game of Thrones — givre & braises">❄️</div>
+        <div class="wp-thumb" style="background:linear-gradient(180deg,#1b2f62,#e0a07c 62%,#10131f 64%,#3a4a70);" onclick="setAnimatedWallpaper('ciel',this)" title="Ciel vivant — l'heure et la météo de votre ville">🌦️</div>
         <label class="wp-thumb" style="cursor:pointer;font-size:20px;">📂<input type="file" accept="image/*" style="display:none;" onchange="loadWallpaper(this)"/></label>
+      </div>
+    </div>
+    <div class="setting-row" id="cielReglages" style="display:none;">
+      <div class="setting-lbl">Aperçu des ciels :</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;flex:1;min-width:0;">
+        <div class="seg3d" id="cielHeures" role="group" aria-label="Heure du ciel"></div>
+        <div class="seg3d" id="cielTemps" role="group" aria-label="Temps du ciel"></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><button type="button" class="btn-ghost" onclick="toggleZen()">Voir sans les vignettes</button><span id="cielEtat" role="status" style="font-size:12px;color:var(--mut);"></span></div>
       </div>
     </div>
     <div class="setting-row">
@@ -5406,6 +5419,10 @@ async function loadWeather(cityName){
     }
   }
 
+  // Le fond « Ciel vivant » suit la ville active, pas une ville demandée au passage.
+  const villeActive=cityName===cities[currentCityIdx];
+  if(villeActive){window.majinLieu=[lat,lon,cityName];window.MAJINCIEL?.lieu(lat,lon,cityName);}
+
   // 3. Requête météo avec retry (2 tentatives)
   let d=null;
   for(let attempt=0;attempt<2;attempt++){
@@ -5422,6 +5439,7 @@ async function loadWeather(cityName){
 
   try{
     const c=d.current;
+    if(villeActive){window.majinMeteo=[c.weathercode,c.windspeed_10m];window.MAJINCIEL?.meteo(c.weathercode,c.windspeed_10m);}
     document.getElementById('wtemp').textContent=Math.round(c.temperature_2m)+'°';
     document.getElementById('wcityName').textContent=displayName;
     document.getElementById('wdesc').textContent=WMO[c.weathercode]||'—';
@@ -9530,7 +9548,7 @@ window.addEventListener('message', (e) => {
 // Pas de canvas, pas de boucle requestAnimationFrame : juste une classe CSS qui bascule
 // la visibilité d'un logo SVG déjà animé en CSS — beaucoup plus simple et plus robuste.
 (function(){
-  var WP_NAMES = {dragon:'Orazhal, dragon d\'obsidienne',dbz:'Dragon Ball Z',avengers:'Avengers',sda:'Seigneur des Anneaux',got:'Game of Thrones'};
+  var WP_NAMES = {dragon:'Orazhal, dragon d\'obsidienne',dbz:'Dragon Ball Z',avengers:'Avengers',sda:'Seigneur des Anneaux',got:'Game of Thrones',ciel:'Ciel vivant'};
 
   // Image du dragon demandée seulement quand elle sert.
   function montrerLogo(themeId){
@@ -9539,6 +9557,7 @@ window.addEventListener('message', (e) => {
     if (logo && logo.dataset.src && !logo.getAttribute('src')) logo.src = logo.dataset.src;
     if (logo) logo.classList.add('active');
     document.body.classList.toggle('fond-dragon', themeId === 'dragon');
+    document.body.classList.toggle('fond-ciel', themeId === 'ciel');
   }
 
   function startWallpaperFx(themeId, el){
@@ -9561,7 +9580,7 @@ window.addEventListener('message', (e) => {
   }
 
   function stopWallpaperFx(){
-    document.body.classList.remove('fond-dragon');
+    document.body.classList.remove('fond-dragon','fond-ciel');
     document.querySelectorAll('.wp-logo').forEach(function(s){ s.classList.remove('active'); });
   }
 
@@ -9583,6 +9602,7 @@ window.addEventListener('message', (e) => {
 
 <script src="/3d/majin-3d.js"></script>
 <script src="/3d/majin-dragon.js"></script>
+<script src="/3d/majin-ciel.js"></script>
 <script src="/3d/majin-veilles.js"></script>
 <script src="/apps/logos.js"></script>
 <script src="/apps/majin-apps.js"></script>

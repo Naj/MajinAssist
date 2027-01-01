@@ -9,8 +9,9 @@
  * propre à chaque machine : localStorage majin_3d, jamais synchronisé.
  *
  * Ajouter un thème : une entrée dans SCENES (couleurs + construire).
- * Le fond du dragon est dans majin-dragon.js, les écrans de veille en 3D dans
- * majin-veilles.js. Les deux se servent des outils de l'atelier ci-dessous.
+ * Le fond du dragon est dans majin-dragon.js, le ciel vivant dans majin-ciel.js,
+ * les écrans de veille en 3D dans majin-veilles.js. Tous se servent des outils
+ * de l'atelier ci-dessous.
  */
 (function () {
   'use strict';
@@ -189,7 +190,9 @@
   /* construire(T, noyau, decor, a, immersif) remplit deux groupes : « noyau » (suit la
      voix) et « decor ». Elle rend la matière du cœur, et anime(s, ts, v) où s
      est la vitesse voulue et v le niveau de voix, de 0 à 1. En option :
-     clair(oui) pour le thème clair, eclat (force) pour la lumière qui bave. */
+     clair(oui) pour le thème clair, eclat (force) pour la lumière qui bave, fige()
+     si la scène doit suivre l'heure même quand les mouvements sont réduits.
+     Une scène sans « grains » n'en a pas ; « vise » relève le regard. */
   var SCENES = {
     // Sphère d'ambre à quatre étoiles, six sphères en orbite, aura qui monte.
     dbz: {
@@ -359,17 +362,18 @@
       S.p = d.construire(T, S.noyau, S.decor, a, mode === 'immersif');
       if (bave) { bave.vider(); bave = null; }
       if (S.p.eclat && mode === 'immersif') bave = a.eclat(R, S.p.eclat, .5);
-      S.grains = grains(d.grains, mode === 'immersif'); S.decor.add(S.grains);
+      if (d.grains) { S.grains = grains(d.grains, mode === 'immersif'); S.decor.add(S.grains); }
       if (d.sol) { S.sol = new T.GridHelper(120, 60, d.sol[0], d.sol[1]); S.sol.position.y = -7; S.decor.add(S.sol); }
       actuel = theme + mode; eclairer();
     }
     function eclairer() {
       // Sur le thème clair, des grains pâles disparaîtraient.
       var clair = document.documentElement.classList.contains('light');
-      if (S) { S.grains.material.color.setHex(clair ? 0x8a4a5a : S.d.grains.c); sc.fog.color.setHex(clair ? 0xeceaf3 : S.d.fond); if (S.p.clair) S.p.clair(clair); nette = clair; }
+      if (S) { if (S.grains) S.grains.material.color.setHex(clair ? 0x8a4a5a : S.d.grains.c); sc.fog.color.setHex(clair ? 0xeceaf3 : S.d.fond); if (S.p.clair) S.p.clair(clair); nette = clair; }
     }
     function bouger(s, ts) {
       S.p.anime(s, ts, niveau);
+      if (!S.grains) return;
       var g = S.grains, sens = g.userData.sens, p = g.geometry.attributes.position;
       if (!sens) g.rotation.y += .0004 * s;
       else {
@@ -385,14 +389,14 @@
       var im = mode === 'immersif', zen = document.body.classList.contains('zen');
       niveau += ((voix ? 1 : 0) - niveau) * .1;
       var s = (1 + niveau * 2.2) * (im ? 1 : .45);
-      if (!fige) bouger(s, ts);
+      if (!fige) bouger(s, ts); else if (S.p.fige) S.p.fige();
       S.noyau.scale.setScalar(1 + niveau * (.13 + (fige ? 0 : Math.sin(ts * .012) * .05)));
       S.p.coeur.material.color.copy(v1.setHex(S.d.coeur)).lerp(v2.setHex(S.d.voix), niveau);
       var amp = fige ? 0 : im ? 6 : 2;
       cam.position.x += (mx * amp - cam.position.x) * .05;
       cam.position.y += (1 - my * amp * .6 - cam.position.y) * .05;
       cam.position.z += ((zen ? 12 : 15) - cam.position.z) * (fige ? 1 : .06);
-      cam.lookAt(0, 0, 0); R.render(sc, cam);
+      cam.lookAt(0, S.d.vise || 0, 0); R.render(sc, cam);
       // Sur fond clair, tout baverait : on s'en passe.
       if (bave && !nette) bave.rendre(sc, cam);
     }
@@ -446,6 +450,7 @@
     }).catch(function () { panne = window.THREE ? 'gpu' : 'fichier'; b.classList.remove('scene3d'); afficher(); if (window.renderStandbyThemes) window.renderStandbyThemes(); });
   }
   function afficher() {
+    if (window.MAJINCIEL) window.MAJINCIEL.maj();
     document.querySelectorAll('[data-mode3d]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.mode3d === mode); });
     var n = document.getElementById('etat3d');
     if (n) n.textContent = mode === 'plat' ? 'Fonds d\'origine, sans relief.'
