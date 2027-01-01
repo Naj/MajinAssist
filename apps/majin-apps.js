@@ -347,6 +347,10 @@ window.EMU = (() => {
   }
   function regler(v) {
     if (!NOMS[v]) return;
+    if (dashEditMode) {   // reverrouiller les panneaux, même depuis les Paramètres
+      const onglet = currentTabId;
+      currentTabId = 'apps'; toggleLayoutEdit(); currentTabId = onglet;
+    }
     vue = v; organise = false;
     try { localStorage.setItem(K_VUE, v); } catch {}
     rendre();
@@ -354,6 +358,12 @@ window.EMU = (() => {
   function quitterOrganisation() {
     if (dashEditMode) toggleLayoutEdit();   // ne pas laisser la disposition déverrouillée
     organise = false; rendre();
+  }
+
+  // Appelé par le bouton « Disposition libre » de l'en-tête.
+  function organiser(oui) {
+    if (vue === 'classique' || organise === oui) return;
+    organise = oui; rendre(); $('tab-apps').scrollTop = 0;
   }
 
   // ── Gestes ────────────────────────────────────────────────────────────────
@@ -409,5 +419,5 @@ window.EMU = (() => {
   ['tab-perso', 'tab-pro', 'tab-media'].forEach((id) => { if ($(id)) guet.observe($(id), { childList: true, subtree: true }); });
 
   rendre();
-  return { rendre, regler, noter, etoiler };
+  return { rendre, regler, noter, etoiler, organiser };
 })();
