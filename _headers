@@ -32,6 +32,10 @@
   Cache-Control: no-cache
   Service-Worker-Allowed: /
 
+# Icônes de l'interface, hébergées ici en version figée (3.65.0).
+/vendor/*
+  Cache-Control: public, max-age=604800
+
 /favicon-*.png
   Cache-Control: public, max-age=604800, immutable
 
